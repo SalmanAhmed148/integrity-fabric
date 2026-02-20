@@ -1,0 +1,85 @@
+version: '3.8'
+
+services:
+  # =============================================================================
+  # GANACHE - Local Ethereum Blockchain
+  # =============================================================================
+  blockchain:
+    image: trufflesuite/ganache:latest
+    container_name: integrity-fabric-blockchain
+    ports:
+      - "8545:8545"
+    command: >
+      --accounts 10
+      --defaultBalanceEther 1000
+      --host 0.0.0.0
+      --mnemonic "integrity fabric forensic blockchain custody evidence"
+      --gasLimit 8000000
+      --db /data
+    volumes:
+      - ganache_data:/data
+    networks:
+      - integrity-fabric-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8545"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # =============================================================================
+  # IPFS - Decentralized File Storage
+  # =============================================================================
+  ipfs:
+    image: ipfs/go-ipfs:v0.7.0
+    container_name: integrity-fabric-ipfs
+    ports:
+      - "5001:5001"
+      - "8080:8080"
+      - "4001:4001"
+    volumes:
+      - ipfs_data:/data/ipfs
+    networks:
+      - integrity-fabric-network
+    healthcheck:
+      test: ["CMD", "ipfs", "id"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # =============================================================================
+  # PYTHON BACKEND (Optional - for development)
+  # =============================================================================
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: integrity-fabric-backend
+    volumes:
+      - .:/app
+      - evidence_data:/app/evidence
+    working_dir: /app
+    environment:
+      - BLOCKCHAIN_URL=http://blockchain:8545
+      - IPFS_HOST=ipfs
+      - IPFS_PORT=5001
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      blockchain:
+        condition: service_healthy
+      ipfs:
+        condition: service_healthy
+    networks:
+      - integrity-fabric-network
+    command: tail -f /dev/null  # Keep container running
+
+networks:
+  integrity-fabric-network:
+    driver: bridge
+
+volumes:
+  ganache_data:
+    driver: local
+  ipfs_data:
+    driver: local
+  evidence_data:
+    driver: local

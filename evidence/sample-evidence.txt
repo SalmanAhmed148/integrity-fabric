@@ -1,0 +1,56 @@
+================================================================================
+SAMPLE DIGITAL EVIDENCE FILE
+================================================================================
+
+Case ID: SAMPLE-CASE-001
+Evidence Type: Text Document
+Description: This is a sample evidence file for testing the Integrity Fabric
+             blockchain-based chain of custody system.
+
+Created: 2026-02-19
+Created By: Integrity Fabric Team
+Purpose: Demonstration and Testing
+
+--------------------------------------------------------------------------------
+EVIDENCE CONTENT
+--------------------------------------------------------------------------------
+
+This file serves as a demonstration of how digital evidence can be:
+
+1. HASHED using SHA-256 to create a unique digital fingerprint
+2. STORED on IPFS for decentralized, tamper-evident storage
+3. REGISTERED on the Ethereum blockchain for immutable record-keeping
+4. VERIFIED at any time to ensure integrity
+
+--------------------------------------------------------------------------------
+CHAIN OF CUSTODY SIMULATION
+--------------------------------------------------------------------------------
+
+Time: 2026-02-19 10:00:00
+Action: Evidence Created
+By: Detective A
+Location: Crime Scene
+
+Time: 2026-02-19 14:30:00
+Action: Evidence Submitted to System
+By: Detective A
+Location: Police Station
+
+--------------------------------------------------------------------------------
+INTEGRITY VERIFICATION
+--------------------------------------------------------------------------------
+
+To verify this file's integrity:
+1. Calculate SHA-256 hash of this file
+2. Compare with hash stored on blockchain
+3. If hashes match, file is authentic and unmodified
+
+--------------------------------------------------------------------------------
+
+This is a sample file for the Integrity Fabric project.
+Mehran University of Engineering & Technology
+Final Year Project 2025-2026
+
+================================================================================
+END OF EVIDENCE FILE
+================================================================================
