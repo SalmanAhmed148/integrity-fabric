@@ -398,6 +398,4 @@ For questions or support, please contact:
   <strong>Integrity Fabric - Trust Through Technology</strong><br>
   <em>Maintaining the Chain of Custody in the Digital Age</em>
 </p>
-=======
-# integrity-fabric
->>>>>>> 4622c513f62afd34a42375327dced4640527baaa
+
