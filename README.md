@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Integrity Fabric
 
 ## Immutable Chain of Custody for Digital Forensics
@@ -388,8 +389,8 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 ## Contact
 
 For questions or support, please contact:
-- Email: integrity-fabric@example.com
-- GitHub Issues: [github.com/yourusername/integrity-fabric/issues](https://github.com/yourusername/integrity-fabric/issues)
+- Email: sa6773206@gmail.com
+- GitHub Issues: [github.com/SalmanAhmed148/integrity-fabric/issues](https://github.com/SalmanAhmed148/integrity-fabric/issues)
 
 ---
 
@@ -397,3 +398,6 @@ For questions or support, please contact:
   <strong>Integrity Fabric - Trust Through Technology</strong><br>
   <em>Maintaining the Chain of Custody in the Digital Age</em>
 </p>
+=======
+# integrity-fabric
+>>>>>>> 4622c513f62afd34a42375327dced4640527baaa

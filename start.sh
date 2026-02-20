@@ -43,10 +43,24 @@ fi
 echo -e "${GREEN}      ✓ Python environment active${NC}"
 
 # ── Step 4: Deploy contract and fix .env ─────────────────────
-echo -e "${YELLOW}[4/4] Verifying existing contract...${NC}"
-sed -i 's|BLOCKCHAIN_URL=http://blockchain:8545|BLOCKCHAIN_URL=http://localhost:8545|' .env
-sed -i 's|IPFS_HOST=ipfs|IPFS_HOST=localhost|' .env
-echo -e "${GREEN}      ✓ Using existing deployment (data persisted)${NC}"
+python -c "
+from dotenv import load_dotenv
+import os
+from web3 import Web3
+load_dotenv()
+w3 = Web3(Web3.HTTPProvider('http://localhost:8545'))
+addr = os.getenv('CONTRACT_ADDRESS','')
+code = w3.eth.get_code(addr).hex() if addr else '0x'
+print('exists' if len(code) > 3 else 'missing')
+" 2>/dev/null | grep -q "exists" && {
+    echo -e "\${GREEN}      ✓ Contract found, using existing deployment\${NC}"
+} || {
+    echo -e "\${YELLOW}      ! No contract found, deploying...\${NC}"
+    python deploy.py > /tmp/deploy_output.txt 2>&1
+    sed -i 's|BLOCKCHAIN_URL=http://blockchain:8545|BLOCKCHAIN_URL=http://localhost:8545|' .env
+    sed -i 's|IPFS_HOST=ipfs|IPFS_HOST=localhost|' .env
+    echo -e "\${GREEN}      ✓ Contract deployed\${NC}"
+}
 
 # ── Done ─────────────────────────────────────────────────────
 echo ""
@@ -57,4 +71,6 @@ echo ""
 echo -e "  Run ${CYAN}python cli.py status${NC}         to verify everything"
 echo -e "  Run ${CYAN}./demo.sh${NC}                    for the full demo"
 echo -e "  Run ${CYAN}./commands.sh --help${NC}         for all commands"
+echo "Run: source venv/bin/activate"
+exec bash --init-file <(echo "source venv/bin/activate")
 echo ""

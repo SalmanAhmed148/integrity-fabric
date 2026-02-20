@@ -1,7 +1,8 @@
 #!/bin/bash
 # ============================================================
 #  INTEGRITY FABRIC - FULL DEMO SCRIPT
-#  Demonstrates: Submit -> Verify -> Tamper -> Detect
+#  Demonstrates: Submit -> Verify -> Whitelist -> Transfer
+#                -> Tamper -> Detect
 # ============================================================
 
 CYAN='\033[0;36m'
@@ -28,6 +29,11 @@ header() {
 
 source venv/bin/activate 2>/dev/null || true
 
+# ── Team accounts (from Ganache mnemonic) ─────────────────────
+SALMAN_KEY="0xf50550c5c07aba364f1119048268dd797241b97495066a0a8747d7cab4959171"
+SAHAL_KEY="0x6f19634bc0b167f7ac0196e8c54a3a3017e6fbb6128d0ca977762953bf1080db"
+SAHAL_ADDRESS="0x531787152F32cCfD61C9333e858c5f752a17AA6D"
+
 # Generate unique IDs ONCE at the very top
 TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
 RUN_ID=$(date '+%H%M%S')
@@ -53,7 +59,7 @@ pause
 # ── SCENE 2: Submit Original Evidence ────────────────────────
 header "SCENE 2: Submitting Original CCTV Evidence"
 echo -e "  A CCTV footage file is recovered from a crime scene."
-echo -e "  Officer submits it to Integrity Fabric...\n"
+echo -e "  Detective Salman submits it to Integrity Fabric...\n"
 
 cat > evidence/cctv_footage_${RUN_ID}.txt << EOF
 ================================================================
@@ -73,19 +79,18 @@ Session ID:     ${RUN_ID}
 ================================================================
 CHAIN OF CUSTODY
 ================================================================
-[${TIMESTAMP}] Evidence collected at scene - Det. Salman
+[${TIMESTAMP}] Evidence collected at scene - Det. Salman Ahmed
 ================================================================
 EOF
 
 echo -e "  File created: ${CYAN}evidence/cctv_footage_${RUN_ID}.txt${NC}\n"
 
-# Submit and capture FULL output so we can extract the Evidence ID
+# Submit and capture output to extract Evidence ID
 SUBMIT_OUT=$(python cli.py submit --file evidence/cctv_footage_${RUN_ID}.txt --case ${CASE_ID})
 echo "$SUBMIT_OUT"
 
-# Extract Evidence ID from the submission output line "Evidence ID:     3"
+# Extract Evidence ID from submission output
 CCTV_ID=$(echo "$SUBMIT_OUT" | grep "^Evidence ID:" | awk '{print $NF}')
-
 echo -e "\n  ${GREEN}Captured Evidence ID: ${BOLD}${CCTV_ID}${NC}"
 pause
 
@@ -131,13 +136,52 @@ echo -e "  Verifying CCTV evidence ID ${CCTV_ID} against original file...\n"
 python cli.py verify --id ${CCTV_ID} --file evidence/cctv_footage_${RUN_ID}.txt
 pause
 
-# ── SCENE 6: Simulate Tampering ───────────────────────────────
-header "SCENE 6: SIMULATING TAMPERING ATTACK"
+# ── SCENE 6: Whitelist New Investigator ──────────────────────
+header "SCENE 6: Whitelisting a New Investigator"
+echo -e "  The case is escalating. Chief authorizes Sahal (Blockchain"
+echo -e "  Forensics Lab) to take custody of the CCTV evidence.\n"
+echo -e "  ${BOLD}Step 1:${NC} Chief registers Sahal on the blockchain...\n"
+echo -e "  Investigator Details:"
+echo -e "  ${CYAN}  Name:    Sahal Shaikh${NC}"
+echo -e "  ${CYAN}  Role:    Blockchain Forensics Lead${NC}"
+echo -e "  ${CYAN}  Badge:   B-001${NC}"
+echo -e "  ${CYAN}  Address: ${SAHAL_ADDRESS}${NC}\n"
+
+python cli.py whitelist \
+    --address ${SAHAL_ADDRESS} \
+    --name "Sahal Shaikh" \
+    --role "Blockchain Forensics Lead" \
+    --badge "B-001"
+pause
+
+# ── SCENE 7: Transfer Custody ─────────────────────────────────
+header "SCENE 7: Transferring Custody to Forensics Lab"
+echo -e "  ${BOLD}Step 2:${NC} Detective Salman transfers custody of Evidence"
+echo -e "  #${CCTV_ID} to Sahal's forensics lab for deeper analysis.\n"
+echo -e "  ${CYAN}  From: Detective Salman Ahmed (Chief)${NC}"
+echo -e "  ${CYAN}  To:   Sahal Shaikh (Blockchain Forensics Lab)${NC}"
+echo -e "  ${CYAN}  This transfer is permanently recorded on blockchain.${NC}\n"
+
+python cli.py transfer \
+    --id ${CCTV_ID} \
+    --to ${SAHAL_ADDRESS} \
+    --reason "Transferred to blockchain forensics lab for deeper analysis - Case ${CASE_ID}"
+
+pause
+
+# ── SCENE 8: Get Evidence to Show Transfer Recorded ──────────
+header "SCENE 8: Verifying Custody Transfer on Blockchain"
+echo -e "  Court requests full chain of custody record."
+echo -e "  Every transfer is permanently recorded — cannot be denied...\n"
+python cli.py get --id ${CCTV_ID}
+pause
+
+# ── SCENE 9: Simulate Tampering ───────────────────────────────
+header "SCENE 9: SIMULATING TAMPERING ATTACK"
 echo -e "${RED}  WARNING: A corrupt official attempts to modify the evidence...${NC}\n"
 
 cp evidence/cctv_footage_${RUN_ID}.txt evidence/cctv_footage_TAMPERED.txt
 
-# Append lines to guarantee hash change
 cat >> evidence/cctv_footage_TAMPERED.txt << EOF
 
 ================================================================
@@ -158,14 +202,14 @@ echo -e "  The file still opens and reads like a normal document."
 echo -e "  Can Integrity Fabric detect this?\n"
 pause
 
-# ── SCENE 7: Verify Tampered (Should Fail) ───────────────────
-header "SCENE 7: INTEGRITY CHECK ON TAMPERED FILE"
+# ── SCENE 10: Verify Tampered (Should Fail) ───────────────────
+header "SCENE 10: INTEGRITY CHECK ON TAMPERED FILE"
 echo -e "  Running verification against blockchain record...\n"
 python cli.py verify --id ${CCTV_ID} --file evidence/cctv_footage_TAMPERED.txt
 pause
 
-# ── SCENE 8: Hash Comparison ──────────────────────────────────
-header "SCENE 8: Side-by-Side Hash Comparison"
+# ── SCENE 11: Hash Comparison ─────────────────────────────────
+header "SCENE 11: Side-by-Side Hash Comparison"
 echo -e "  The mathematics behind why tampering is always detected:\n"
 echo -e "  ${GREEN}ORIGINAL file hash (matches blockchain):${NC}"
 python cli.py hash --file evidence/cctv_footage_${RUN_ID}.txt
@@ -177,22 +221,18 @@ echo -e "  ${BOLD}SHA-256 avalanche effect: even one byte change${NC}"
 echo -e "  ${BOLD}produces a completely unrecognizable hash.${NC}"
 pause
 
-# ── SCENE 9: Full Record ──────────────────────────────────────
-header "SCENE 9: Immutable Blockchain Record"
-echo -e "  Court requests the complete tamper-proof record for Evidence #${CCTV_ID}...\n"
-python cli.py get --id ${CCTV_ID}
-pause
-
 # ── Done ─────────────────────────────────────────────────────
 echo -e "${BOLD}${GREEN}"
 echo "======================================================="
 echo "             DEMONSTRATION COMPLETE                   "
 echo "======================================================="
 echo "  + 2 evidence files submitted to IPFS + Blockchain   "
-echo "  + Both linked under Case ID: ${CASE_ID}   "
-echo "  + Original file verified:    PASSED                 "
-echo "  + Tampered file detected:    REJECTED               "
-echo "  + Immutable record preserved forever on blockchain  "
+echo "  + Both linked under Case ID: ${CASE_ID}"
+echo "  + Original file verified:         PASSED            "
+echo "  + New investigator whitelisted:   SUCCESS           "
+echo "  + Custody transferred on-chain:   RECORDED          "
+echo "  + Tampered file detected:         REJECTED          "
+echo "  + Full chain of custody preserved on blockchain     "
 echo "======================================================="
 echo -e "${NC}"
 

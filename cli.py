@@ -348,6 +348,7 @@ def cmd_transfer(args):
     connector = BlockchainConnector(provider_url=args.blockchain or BLOCKCHAIN_URL)
     bc_status = connector.connect()
     connector.set_account(private_key)
+    connector.load_contract(contract_address)
     
     try:
         print(f"\n  Transferring evidence #{args.id}...")
@@ -394,6 +395,7 @@ def cmd_whitelist(args):
     connector = BlockchainConnector(provider_url=args.blockchain or BLOCKCHAIN_URL)
     bc_status = connector.connect()
     connector.set_account(private_key)
+    connector.load_contract(contract_address)
     
     try:
         print(f"\n  Whitelisting investigator...")
