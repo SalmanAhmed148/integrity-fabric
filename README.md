@@ -1,4 +1,4 @@
-<<<<<<< HEAD
+
 # Integrity Fabric
 
 ## Immutable Chain of Custody for Digital Forensics
