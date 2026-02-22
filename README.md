@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Integrity Fabric
 
 ## Immutable Chain of Custody for Digital Forensics
@@ -6,174 +5,294 @@
 [![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/yourusername/integrity-fabric)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Solidity](https://img.shields.io/badge/solidity-0.8.19-blue.svg)](https://soliditylang.org/)
-[![Python](https://img.shields.io/badge/python-3.9+-blue.svg)](https://python.org)
+[![Python](https://img.shields.io/badge/python-3.12-blue.svg)](https://python.org)
 
-> **Final Year Project - Semester 7**  
-> Mehran University of Engineering & Technology  
+> **Final Year Project — Semester 7**
+> Mehran University of Engineering & Technology
 > Supervisors: Engr. Saqib Hussain, Dr. Adnan Ashraf
 
 ---
 
 ## Project Overview
 
-**Integrity Fabric** is a blockchain-based system that maintains an immutable chain of custody for digital forensic evidence. By combining Ethereum smart contracts, IPFS decentralized storage, and cryptographic hashing, we provide a tamper-evident system for tracking evidence from collection to courtroom.
+**Integrity Fabric** is a blockchain-based system that maintains an immutable chain of custody for digital forensic evidence. By combining Ethereum smart contracts, IPFS decentralized storage, and SHA-256 cryptographic hashing, the system provides a tamper-evident pipeline for tracking evidence from the crime scene to the courtroom.
+
+If anyone modifies an evidence file — even by a single character — the hash changes and the system immediately detects and rejects it.
 
 ### Key Features
 
-- **Immutable Evidence Registry**: All evidence records stored permanently on blockchain
-- **Cryptographic Integrity**: SHA-256 hashing ensures file integrity
-- **Decentralized Storage**: IPFS provides distributed, content-addressed file storage
-- **Chain of Custody**: Complete audit trail of evidence transfers
-- **Access Control**: Role-based permissions for investigators
-- **CLI Interface**: Command-line tool for all operations
+- **Immutable Evidence Registry** — All evidence permanently recorded on blockchain
+- **Cryptographic Integrity** — SHA-256 hashing creates a unique fingerprint for every file
+- **Decentralized Storage** — IPFS stores files with content-addressed retrieval
+- **Chain of Custody** — Complete audit trail of every evidence transfer
+- **Access Control** — Role-based permissions (Chief, Investigator)
+- **Tampering Detection** — Detects even steganographic modifications invisible to human eye
+- **CLI Interface** — Full command-line tool for all operations
 
 ---
 
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                        INTEGRITY FABRIC                          │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐      │
-│  │   Evidence   │───▶│   SHA-256    │───▶│    IPFS      │      │
-│  │    File      │    │    Hash      │    │   Storage    │      │
-│  └──────────────┘    └──────────────┘    └──────┬───────┘      │
-│                                                  │               │
-│                                                  ▼               │
-│                                         ┌──────────────┐        │
-│                                         │    CID       │        │
-│                                         └──────┬───────┘        │
-│                                                │                 │
-│  ┌─────────────────────────────────────────────▼─────────────┐  │
-│  │              FORENSIC REGISTRY SMART CONTRACT              │  │
-│  │  ┌─────────────────────────────────────────────────────┐  │  │
-│  │  │  Evidence ID │ Case ID │ Hash │ CID │ Uploader │ Time │  │  │
-│  │  └─────────────────────────────────────────────────────┘  │  │
-│  │  ┌─────────────────────────────────────────────────────┐  │  │
-│  │  │           Custody Transfer History                  │  │  │
-│  │  └─────────────────────────────────────────────────────┘  │  │
-│  └────────────────────────────────────────────────────────────┘  │
-│                              │                                   │
-│                              ▼                                   │
-│  ┌────────────────────────────────────────────────────────────┐  │
-│  │                  ETHEREUM BLOCKCHAIN                        │  │
-│  │              (Ganache - Local Development)                  │  │
-│  └────────────────────────────────────────────────────────────┘  │
-│                                                                  │
-└─────────────────────────────────────────────────────────────────┘
+  Evidence File
+       │
+       ▼
+  SHA-256 Hash ──────────────────────────────┐
+       │                                      │
+       ▼                                      │
+  IPFS Upload → CID                           │
+       │                                      │
+       ▼                                      ▼
+  ┌─────────────────────────────────────────────────┐
+  │         ForensicRegistry Smart Contract         │
+  │  Evidence ID | Case ID | Hash | CID | Custodian │
+  │  Custody Transfer History                       │
+  │  Investigator Whitelist                         │
+  └─────────────────────────────────────────────────┘
+                        │
+                        ▼
+          Ganache Private Ethereum Blockchain
 ```
 
 ---
 
-## Quick Start
+## Tech Stack
 
-### Prerequisites
+| Component | Technology | Version |
+|---|---|---|
+| Blockchain | Ganache (local Ethereum) | latest |
+| Smart Contract | Solidity | 0.8.19 |
+| File Storage | IPFS (go-ipfs) | 0.7.0 |
+| Backend | Python | 3.12 |
+| Blockchain Library | web3.py | ≥7.0.0 |
+| IPFS Library | ipfshttpclient | 0.7.0 |
+| Solidity Compiler | py-solc-x | 2.0.5 |
+| Container | Docker + Docker Compose | latest |
+
+---
+
+## Prerequisites
+
+### Linux (Ubuntu / Pop!_OS)
 
 - Docker and Docker Compose
-- Python 3.9+
+- Python 3.12
 - Git
 
-### 1. Clone the Repository
+```bash
+sudo apt update
+sudo apt install docker.io docker-compose python3.12 python3.12-venv git -y
+sudo usermod -aG docker $USER   # allow docker without sudo (relogin required)
+```
+
+### Windows
+
+- [Docker Desktop for Windows](https://www.docker.com/products/docker-desktop/) — install and start it
+- [Python 3.12](https://www.python.org/downloads/) — check "Add to PATH" during install
+- [Git for Windows](https://git-scm.com/download/win)
+
+> **Windows users:** All commands below use `python` and `source`. Replace:
+> - `source venv/bin/activate` → `venv\Scripts\activate`
+> - `python` → `python` (should work if added to PATH, otherwise use `python3`)
+> - `./start.sh` → run each step manually (see Windows Startup section below)
+
+---
+
+## Setup (First Time Only)
+
+### Step 1 — Clone the Repository
 
 ```bash
 git clone https://github.com/yourusername/integrity-fabric.git
 cd integrity-fabric
 ```
 
-### 2. Set Up Environment
+### Step 2 — Create Python Virtual Environment
+
+**Linux:**
+```bash
+python3 -m venv venv
+source venv/bin/activate
+```
+
+**Windows (PowerShell):**
+```powershell
+python -m venv venv
+venv\Scripts\activate
+```
+
+### Step 3 — Install Python Dependencies
 
 ```bash
-# Copy environment template
-cp .env.example .env
-
-# Install Python dependencies
+pip install setuptools
 pip install -r requirements.txt
 ```
 
-### 3. Start Docker Services
+> `setuptools` must be installed first — required by some dependencies on Python 3.12.
+
+### Step 4 — Start Docker Services
 
 ```bash
-# Start Ganache (blockchain) and IPFS
-docker-compose up -d
+docker-compose up -d blockchain ipfs
 ```
 
-### 4. Deploy Smart Contract
+Wait about 10-12 seconds for Ganache and IPFS to fully initialize.
+
+### Step 5 — Deploy the Smart Contract
 
 ```bash
-# Deploy ForensicRegistry contract
-python deploy.py --key 0xYOUR_GANACHE_PRIVATE_KEY
+python deploy.py
 ```
 
-This will:
-- Compile the Solidity contract
-- Deploy to Ganache
-- Save the contract address to `.env`
-- Export the ABI to `app/contracts/`
+Then fix the `.env` hostnames (deploy.py resets them to Docker-internal names):
 
-### 5. Test the System
+**Linux:**
+```bash
+sed -i 's|BLOCKCHAIN_URL=http://blockchain:8545|BLOCKCHAIN_URL=http://localhost:8545|' .env
+sed -i 's|IPFS_HOST=ipfs|IPFS_HOST=localhost|' .env
+```
+
+**Windows (PowerShell):**
+```powershell
+(Get-Content .env) -replace 'BLOCKCHAIN_URL=http://blockchain:8545','BLOCKCHAIN_URL=http://localhost:8545' | Set-Content .env
+(Get-Content .env) -replace 'IPFS_HOST=ipfs','IPFS_HOST=localhost' | Set-Content .env
+```
+
+### Step 6 — Verify Everything Works
 
 ```bash
-# Check system status
 python cli.py status
+```
 
-# Calculate file hash
-python cli.py hash --file evidence/sample.txt
-
-# Submit evidence
-python cli.py submit --file evidence/sample.txt --case CASE-001
-
-# Verify evidence
-python cli.py verify --id 1 --file evidence/sample.txt
-
-# Get evidence details
-python cli.py get --id 1
+You should see all three green ticks:
+```
+✓ Blockchain connected
+✓ IPFS connected
+✓ Contract accessible
 ```
 
 ---
 
-## CLI Commands
+## Daily Startup (After First Setup)
 
-### Submit Evidence
+### Linux — use the startup script:
+
 ```bash
-python cli.py submit --file <path> --case <case-id> [--private-key <key>]
+cd integrity-fabric
+./start.sh
+source venv/bin/activate
 ```
 
-### Verify Evidence
-```bash
-python cli.py verify --id <evidence-id> --file <path>
+### Windows — run these steps manually every session:
+
+```powershell
+cd integrity-fabric
+docker-compose up -d blockchain ipfs
+# Wait 12 seconds
+venv\Scripts\activate
+python cli.py status
 ```
 
-### Get Evidence Details
+> **Important:** Blockchain data now persists across restarts (Docker volume). You do NOT need to redeploy the contract every session unless you ran `docker-compose down -v`.
+
+---
+
+## Shutdown
+
 ```bash
-python cli.py get --id <evidence-id>
+# Safe shutdown — data is preserved
+docker-compose down
+
+# Full reset — WIPES ALL BLOCKCHAIN DATA (use with caution)
+docker-compose down -v
 ```
 
-### List Case Evidence
-```bash
-python cli.py list --case <case-id>
-```
+> After `docker-compose down -v`, you must run `python deploy.py` again to redeploy the contract.
+
+---
+
+## CLI Commands Reference
 
 ### Check System Status
 ```bash
 python cli.py status
 ```
 
-### Calculate File Hash
+### Submit Evidence
 ```bash
-python cli.py hash --file <path>
+python cli.py submit --file evidence/photo.jpg --case CASE-001
 ```
+Hashes the file → uploads to IPFS → records on blockchain. Returns an Evidence ID.
+
+### Verify Evidence Integrity
+```bash
+python cli.py verify --id 1 --file evidence/photo.jpg
+```
+Rehashes the file and compares against what is stored on blockchain.
+- `✓ VERIFICATION SUCCESSFUL` — file is authentic and unmodified
+- `✗ VERIFICATION FAILED` — file has been tampered with
+
+### Get Evidence Details
+```bash
+python cli.py get --id 1
+```
+Returns full record: case ID, hash, IPFS CID, uploader, custodian, timestamp.
+
+### List All Evidence for a Case
+```bash
+python cli.py list --case CASE-001
+```
+
+### Calculate File Hash Only (without submitting)
+```bash
+python cli.py hash --file evidence/photo.jpg
+```
+
+### Whitelist a New Investigator (Chief only)
+```bash
+python cli.py whitelist \
+  --address 0x531787152F32cCfD61C9333e858c5f752a17AA6D \
+  --name "Sahal Shaikh" \
+  --role "Blockchain Forensics Lead" \
+  --badge "B-001"
+```
+
+> To get an investigator's public address from their private key:
+> ```bash
+> python -c "from web3 import Web3; print(Web3().eth.account.from_key('PRIVATE_KEY_HERE').address)"
+> ```
 
 ### Transfer Custody
 ```bash
-python cli.py transfer --id <evidence-id> --to <address> --reason "<reason>"
+python cli.py transfer \
+  --id 1 \
+  --to 0x531787152F32cCfD61C9333e858c5f752a17AA6D \
+  --reason "Sent to forensic lab for analysis"
+```
+> Recipient must be whitelisted before transfer. The sender must be the current custodian.
+
+---
+
+## Demo Script
+
+Run the full presentation demo (11 scenes, press ENTER between each):
+
+```bash
+./demo.sh
 ```
 
-### Whitelist Investigator
-```bash
-python cli.py whitelist --address <addr> --name "<name>" --role "<role>" --badge "<id>"
-```
+**What the demo covers:**
+1. System health check
+2. Submit CCTV evidence (unique per run)
+3. Submit witness statement (same case ID)
+4. List all evidence for the case
+5. Verify original file — **PASSES**
+6. Whitelist Sahal as forensics investigator
+7. Transfer custody to Sahal's lab
+8. View full chain of custody record
+9. Simulate tampering (hidden modification to file)
+10. Verify tampered file — **FAILS, detected**
+11. Side-by-side hash comparison showing why
 
 ---
 
@@ -182,199 +301,202 @@ python cli.py whitelist --address <addr> --name "<name>" --role "<role>" --badge
 ```
 integrity-fabric/
 ├── contracts/
-│   └── ForensicRegistry.sol      # Smart contract source
+│   └── ForensicRegistry.sol          # Ethereum smart contract (Solidity 0.8.19)
 ├── app/
 │   ├── backend/
-│   │   ├── hasher.py             # SHA-256 file hashing
-│   │   ├── storage.py            # IPFS integration
-│   │   ├── connector.py          # Blockchain/web3.py
-│   │   ├── orchestrator.py       # Workflow coordination
-│   │   └── admin_tools.py        # Account management
+│   │   ├── hasher.py                 # SHA-256 file hashing
+│   │   ├── storage.py                # IPFS upload/download (ipfshttpclient 0.7.0)
+│   │   ├── connector.py              # Blockchain interaction (web3.py ≥7.0.0)
+│   │   ├── orchestrator.py           # Coordinates all modules
+│   │   └── admin_tools.py            # Investigator management
 │   └── contracts/
-│       └── ForensicRegistry_abi.json  # Contract ABI
-├── evidence/                      # Evidence files (gitignored)
-├── retrieved/                     # Downloaded files (gitignored)
-├── tests/                         # Unit tests
-├── docs/                          # Documentation
-├── cli.py                         # Main CLI tool
-├── deploy.py                      # Contract deployment
-├── requirements.txt               # Python dependencies
-├── .env.example                   # Environment template
-└── README.md                      # This file
+│       ├── ForensicRegistry_abi.json # Auto-generated on deploy
+│       └── deployment.json           # Auto-generated on deploy
+├── evidence/                         # Place evidence files here
+├── cli.py                            # Main CLI entry point
+├── deploy.py                         # Compiles + deploys smart contract
+├── docker-compose.yml                # Ganache + IPFS container config
+├── requirements.txt                  # Python dependencies
+├── .env                              # Environment variables (never commit this)
+├── start.sh                          # Linux startup script
+├── demo.sh                           # Full presentation demo
+└── commands.sh                       # Command reference / quick runner
 ```
 
 ---
 
-## Smart Contract
+## Smart Contract — ForensicRegistry.sol
 
-### ForensicRegistry.sol
+### Data Structures
 
-The core smart contract manages:
+**Evidence** — stored for every submitted file:
+```
+id, caseId, fileHash, ipfsCID, uploader, timestamp, status, currentCustodian
+```
 
-- **Evidence Registration**: Store file hash, IPFS CID, case ID, timestamp
-- **Custody Transfers**: Track chain of custody with reasons
-- **Access Control**: Whitelist-based investigator authorization
-- **Audit Trail**: Immutable event logs for all actions
+**Investigator** — stored for every whitelisted user:
+```
+account, name, role, badgeId, isWhitelisted, registeredAt
+```
+
+**CustodyTransfer** — stored for every transfer:
+```
+evidenceId, from, to, timestamp, reason
+```
+
+### Access Control Modifiers
+
+| Modifier | Who can call |
+|---|---|
+| `onlyChief` | Account that deployed the contract |
+| `onlyWhitelisted` | Any registered investigator |
+| `onlyCustodian` | Current holder of specific evidence |
+| `evidenceExists` | Validates evidence ID is in range |
 
 ### Key Functions
 
-| Function | Description | Access |
-|----------|-------------|--------|
-| `addEvidence()` | Register new evidence | Whitelisted |
-| `transferCustody()` | Transfer evidence custody | Current custodian |
-| `whitelistInvestigator()` | Add authorized investigator | Chief only |
-| `getEvidence()` | Retrieve evidence details | Public |
-| `getCustodyHistory()` | Get transfer history | Public |
-| `verifyEvidenceHash()` | Verify file integrity | Public |
+| Function | Access | Description |
+|---|---|---|
+| `addEvidence()` | Whitelisted | Register file hash + IPFS CID on chain |
+| `transferCustody()` | Current custodian | Transfer evidence to another investigator |
+| `whitelistInvestigator()` | Chief only | Authorize a new investigator |
+| `removeInvestigator()` | Chief only | Revoke investigator access |
+| `verifyEvidenceHash()` | Public | Compare hash against stored record |
+| `getEvidence()` | Public | Retrieve full evidence record |
+| `getCustodyHistory()` | Public | Get all transfers for evidence |
+| `getCaseEvidence()` | Public | Get all evidence IDs for a case |
 
 ---
 
-## Python Modules
+## Ganache Accounts
 
-### hasher.py
-SHA-256 cryptographic hashing for files
-```python
-from app.backend.hasher import calculate_hash
+Generated deterministically from mnemonic: `"integrity fabric forensic blockchain custody evidence"`
 
-hash_value = calculate_hash('evidence.jpg')
-print(f"SHA-256: {hash_value}")
-```
+| # | Role | Private Key | Public Address |
+|---|---|---|---|
+| 0 | Chief (Salman) | `0xf50550c5c07aba364f1119048268dd797241b97495066a0a8747d7cab4959171` | `0x1D978830879CaBc382fC56E1fFcD3f56d9F8f35f` |
+| 1 | Investigator (Sahal) | `0x6f19634bc0b167f7ac0196e8c54a3a3017e6fbb6128d0ca977762953bf1080db` | `0x531787152F32cCfD61C9333e858c5f752a17AA6D` |
+| 2 | Investigator (Aryan) | `0xb380c21b89e68f16aa92f33262748ab47e9bec7e49aefa380c4f2e830fc50e11` | *(derive with command below)* |
 
-### storage.py
-IPFS upload and download
-```python
-from app.backend.storage import IPFSStorage
-
-storage = IPFSStorage()
-result = storage.upload_file('evidence.jpg')
-print(f"CID: {result['cid']}")
-```
-
-### connector.py
-Blockchain interaction via web3.py
-```python
-from app.backend.connector import BlockchainConnector
-
-connector = BlockchainConnector()
-connector.load_contract(CONTRACT_ADDRESS)
-evidence = connector.get_evidence(1)
-```
-
-### orchestrator.py
-Complete workflow coordination
-```python
-from app.backend.orchestrator import EvidenceOrchestrator
-
-orchestrator = EvidenceOrchestrator()
-result = orchestrator.submit_evidence(
-    file_path='evidence.jpg',
-    case_id='CASE-001',
-    private_key='0x...'
-)
-```
-
----
-
-## Docker Services
-
-### docker-compose.yml
-
-```yaml
-version: '3.8'
-
-services:
-  blockchain:
-    image: trufflesuite/ganache:latest
-    ports:
-      - "8545:8545"
-    command: >
-      --accounts 10
-      --defaultBalanceEther 1000
-      --host 0.0.0.0
-      --deterministic
-
-  ipfs:
-    image: ipfs/kubo:latest
-    ports:
-      - "5001:5001"
-      - "8080:8080"
-    volumes:
-      - ipfs_data:/data/ipfs
-
-volumes:
-  ipfs_data:
-```
-
----
-
-## Testing
-
+To list all 10 accounts:
 ```bash
-# Run all tests
-pytest tests/
+docker logs integrity-fabric-blockchain 2>&1 | grep "Private Keys" -A 12
+```
 
-# Run with coverage
-pytest --cov=app tests/
+To derive a public address from a private key:
+```bash
+python -c "from web3 import Web3; print(Web3().eth.account.from_key('0xYOUR_PRIVATE_KEY').address)"
+```
 
-# Run specific test
-pytest tests/test_hasher.py
+> **Security note:** These keys are for local development only. Never use them on any real network. Never commit your `.env` file to Git.
+
+---
+
+## Environment Variables (.env)
+
+```env
+BLOCKCHAIN_URL=http://localhost:8545
+IPFS_HOST=localhost
+IPFS_PORT=5001
+CONTRACT_ADDRESS=0xD8dd7F6B5042D1E63975D67957D0836535E50f7F
+CHIEF_PRIVATE_KEY=0xf50550c5c07aba364f1119048268dd797241b97495066a0a8747d7cab4959171
+```
+
+> `deploy.py` resets `BLOCKCHAIN_URL` and `IPFS_HOST` to Docker-internal hostnames every time it runs. The `start.sh` script corrects this automatically. On Windows, use the PowerShell commands in the Setup section.
+
+---
+
+## Troubleshooting
+
+### "Contract not loaded" error
+```bash
+# Check contract address in .env matches what was deployed
+python cli.py status
+```
+
+### "python command not found" (Linux)
+```bash
+sudo apt install python-is-python3 -y
+```
+
+### Containers not starting
+```bash
+docker-compose down
+docker-compose up -d blockchain ipfs
+# Wait 12 seconds then check
+docker ps
+```
+
+### MetaMask stuck transactions (Semester 8)
+Go to MetaMask → Settings → Advanced → Reset Account
+
+### Fresh reset (nuclear option)
+```bash
+docker-compose down -v
+docker-compose up -d blockchain ipfs
+sleep 12
+source venv/bin/activate   # Windows: venv\Scripts\activate
+python deploy.py
+# Fix .env hostnames (see Setup Step 5)
+python cli.py status
 ```
 
 ---
 
-## Security Considerations
+## Security Notes
 
-### Private Key Management
-- **NEVER** commit private keys to version control
-- Use `.env` file for local development
-- Store production keys in secure key management systems
-
-### Access Control
+- **Never** commit `.env` or private keys to Git (`.gitignore` covers this)
+- Private keys in this project are for **local Ganache development only**
 - Only whitelisted investigators can submit evidence
-- Only chief investigator can whitelist new users
-- Only current custodian can transfer evidence
-
-### File Integrity
-- SHA-256 hashes are stored on-chain
-- Any file modification changes the hash
-- IPFS CIDs provide content-addressed verification
+- Only the chief can whitelist new investigators
+- Only the current custodian can transfer evidence
+- All transactions are cryptographically signed — non-repudiation guaranteed
 
 ---
 
 ## Team
 
 | Name | Role | Responsibilities |
-|------|------|------------------|
-| Salman | Team Lead | Docker, Web UI, IPFS, Coordination |
-| Sahal | Blockchain Lead | Smart Contracts, Solidity, Presentations |
-| Aryan | Documentation Lead | Thesis, Research, PDF Reports |
+|---|---|---|
+| Salman | Team Lead | Docker, backend integration, IPFS, orchestration |
+| Sahal | Blockchain Lead | Smart contract, Solidity, web3.py, presentations |
+| Aryan | Documentation Lead | Thesis, research, PDF report generation |
+
+**Supervisors:** Engr. Saqib Hussain, Dr. Adnan Ashraf
+**Institution:** Mehran University of Engineering & Technology
 
 ---
 
-## Timeline
+## Project Timeline
 
-### Semester 7 (Current - 50% Complete)
-- ✅ Smart Contract Development
-- ✅ Python Backend Integration
-- ✅ CLI Tool
-- ⏳ Mid-Year Presentation (April 20-25, 2026)
+### Semester 7 (Dec 2025 – May 2026) — 50% Complete
+- ✅ Smart contract development (ForensicRegistry.sol)
+- ✅ Python backend (hasher, storage, connector, orchestrator)
+- ✅ Full CLI tool with all commands working
+- ✅ Docker environment (Ganache + IPFS)
+- ✅ Evidence submit, verify, get, list
+- ✅ Investigator whitelisting
+- ✅ Custody transfer
+- ✅ Demo and presentation scripts
+- ⏳ Mid-year presentation: April 20–25, 2026
 
-### Summer Break (Complete remaining 50%)
-- Web Interface Development
-- PDF Report Generation
-- Verification System
-- Custody Transfer UI
+### Summer Break (May – July 2026)
+- Flask web portal development
+- MetaMask wallet integration
+- PDF audit report generation
+- Custody transfer UI
 
-### Semester 8 (Polish & Defense)
-- Testing & Optimization
-- Thesis Completion
-- Final Defense (December 2026)
+### Semester 8 (Jul – Dec 2026)
+- Multi-node IPFS + blockchain testing (3 laptops)
+- CASE standard integration
+- Complete thesis (80–100 pages)
+- Final defense: December 2026
 
 ---
 
 ## License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+This project is licensed under the MIT License — see the LICENSE file for details.
 
 ---
 
@@ -386,18 +508,7 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 
 ---
 
-## Contact
-
-For questions or support, please contact:
-- Email: sa6773206@gmail.com
-- GitHub Issues: [github.com/SalmanAhmed148/integrity-fabric/issues](https://github.com/SalmanAhmed148/integrity-fabric/issues)
-
----
-
 <p align="center">
-  <strong>Integrity Fabric - Trust Through Technology</strong><br>
+  <strong>Integrity Fabric — Trust Through Technology</strong><br>
   <em>Maintaining the Chain of Custody in the Digital Age</em>
 </p>
-=======
-# integrity-fabric
->>>>>>> 4622c513f62afd34a42375327dced4640527baaa
