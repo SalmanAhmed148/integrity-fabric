@@ -34,7 +34,6 @@ If anyone modifies an evidence file — even by a single character — the hash 
 ## Architecture
 
 ```
-<<<<<<< HEAD
   Evidence File
        │
        ▼
@@ -85,7 +84,6 @@ If anyone modifies an evidence file — even by a single character — the hash 
 │  └────────────────────────────────────────────────────────────┘ │
 │                                                                 │
 └─────────────────────────────────────────────────────────────────┘
->>>>>>> 0d67fcf3450be0d65e278f27f3d7e84f30350c0b
 ```
 
 ---
