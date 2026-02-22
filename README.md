@@ -1,3 +1,7 @@
+<<<<<<< HEAD
+=======
+
+>>>>>>> 0d67fcf3450be0d65e278f27f3d7e84f30350c0b
 # Integrity Fabric
 
 ## Immutable Chain of Custody for Digital Forensics
@@ -34,6 +38,7 @@ If anyone modifies an evidence file — even by a single character — the hash 
 ## Architecture
 
 ```
+<<<<<<< HEAD
   Evidence File
        │
        ▼
@@ -52,6 +57,39 @@ If anyone modifies an evidence file — even by a single character — the hash 
                         │
                         ▼
           Ganache Private Ethereum Blockchain
+=======
+┌─────────────────────────────────────────────────────────────────┐
+│                        INTEGRITY FABRIC                         │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐       │
+│  │   Evidence   │───▶│   SHA-256    │───▶│    IPFS      │       │
+│  │    File      │    │    Hash      │    │   Storage    │       │
+│  └──────────────┘    └──────────────┘    └──────┬───────┘       │
+│                                                  │              │
+│                                                  ▼              │
+│                                         ┌──────────────┐        │
+│                                         │    CID       │        │
+│                                         └──────┬───────┘        │
+│                                                │                │
+│  ┌─────────────────────────────────────────────▼─────────────┐  │
+│  │              FORENSIC REGISTRY SMART CONTRACT             │  │
+│  │  ┌─────────────────────────────────────────────────────┐  │  │
+│  │  │Evidence ID │ Case ID │ Hash │ CID │ Uploader │ Time │  │  │
+│  │  └─────────────────────────────────────────────────────┘  │  │
+│  │  ┌─────────────────────────────────────────────────────┐  │  │
+│  │  │           Custody Transfer History                  │  │  │
+│  │  └─────────────────────────────────────────────────────┘  │  │
+│  └────────────────────────────────────────────────────────────  │
+│                              │                                  │
+│                              ▼                                  │
+│  ┌───────────────────────────────────────────────────────────┐  │
+│  │                  ETHEREUM BLOCKCHAIN                       │ │
+│  │              (Ganache - Local Development)                 │ │
+│  └────────────────────────────────────────────────────────────┘ │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+>>>>>>> 0d67fcf3450be0d65e278f27f3d7e84f30350c0b
 ```
 
 ---
@@ -512,3 +550,7 @@ This project is licensed under the MIT License — see the LICENSE file for deta
   <strong>Integrity Fabric — Trust Through Technology</strong><br>
   <em>Maintaining the Chain of Custody in the Digital Age</em>
 </p>
+<<<<<<< HEAD
+=======
+
+>>>>>>> 0d67fcf3450be0d65e278f27f3d7e84f30350c0b
