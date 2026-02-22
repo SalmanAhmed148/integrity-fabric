@@ -1,7 +1,3 @@
-<<<<<<< HEAD
-=======
-
->>>>>>> 0d67fcf3450be0d65e278f27f3d7e84f30350c0b
 # Integrity Fabric
 
 ## Immutable Chain of Custody for Digital Forensics
@@ -550,7 +546,3 @@ This project is licensed under the MIT License — see the LICENSE file for deta
   <strong>Integrity Fabric — Trust Through Technology</strong><br>
   <em>Maintaining the Chain of Custody in the Digital Age</em>
 </p>
-<<<<<<< HEAD
-=======
-
->>>>>>> 0d67fcf3450be0d65e278f27f3d7e84f30350c0b
