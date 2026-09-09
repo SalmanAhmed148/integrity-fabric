@@ -12,6 +12,7 @@ SHOWS, never what it allows.
 
 from flask import Blueprint, render_template, redirect, url_for, request, flash
 from flask_login import login_required, current_user
+from web3 import Web3
 
 from .models import PortalUser, PasswordResetRequest
 from .utils import (
@@ -96,6 +97,12 @@ def whitelist():
             flash('Address and keystore directory are required when using an existing identity.', 'error')
             return redirect(url_for('admin.panel'))
 
+    if not Web3.is_address(address):
+        flash(f'Invalid Ethereum address format: "{address}". Must be 0x followed by 40 hex characters.', 'error')
+        return redirect(url_for('admin.panel'))
+
+    address = Web3.to_checksum_address(address)
+
     try:
         connector = get_connector_for_user(current_user)
         if caps['is_chief']:
@@ -111,6 +118,19 @@ def whitelist():
     if not receipt.status:
         flash(f'Whitelist failed on-chain: {receipt.revert_reason or "unknown reason"}', 'error')
         return redirect(url_for('admin.panel'))
+
+    # Create the user in the portal DB only AFTER on-chain confirmation succeeds
+    temp_password = generate_temp_password()
+    PortalUser.create(
+        username=username,
+        password=temp_password,
+        full_name=name,
+        eth_address=address,
+        keystore_dir=keystore_dir,
+        role_label=role,
+        passphrase_file=generated_passphrase_file,
+        must_change_password=True,
+    )
 
     # A freshly generated address has 0 ETH and can't pay gas for its own
     # first transaction - fund it now if an amount was given, using the
@@ -141,18 +161,6 @@ def whitelist():
                 admin_note = f' Department Admin appointment failed: {admin_receipt.revert_reason or "unknown reason"} - use the Appoint Department Admin form below.'
         except Exception as e:
             admin_note = f' Department Admin appointment failed ({e}) - use the form below.'
-
-    temp_password = generate_temp_password()
-    PortalUser.create(
-        username=username,
-        password=temp_password,
-        full_name=name,
-        eth_address=address,
-        keystore_dir=keystore_dir,
-        role_label=role,
-        passphrase_file=generated_passphrase_file,
-        must_change_password=True,
-    )
 
     flash(f'CREDENTIALS::{username}::{temp_password}::{address}', 'credentials')
     flash(f'{name} whitelisted on-chain and portal login created.{fund_note}{admin_note}', 'success')

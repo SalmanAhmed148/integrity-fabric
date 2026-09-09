@@ -37,6 +37,36 @@ echo "=============================================================="
 echo " Integrity Fabric - starting node: $NODE_ROLE"
 echo "=============================================================="
 
+# Signal handler for graceful shutdown
+shutdown_handler() {
+  echo "==> [shutdown] Received termination signal. Initiating graceful shutdown..."
+  
+  if [ -n "${GETH_PID:-}" ] && kill -0 "$GETH_PID" 2>/dev/null; then
+    echo "==> [shutdown] Sending SIGTERM to Geth (PID $GETH_PID)..."
+    kill -TERM "$GETH_PID" 2>/dev/null || true
+  fi
+
+  if [ -n "${IPFS_PID:-}" ] && kill -0 "$IPFS_PID" 2>/dev/null; then
+    echo "==> [shutdown] Sending SIGTERM to IPFS (PID $IPFS_PID)..."
+    kill -TERM "$IPFS_PID" 2>/dev/null || true
+  fi
+
+  if [ -n "${GETH_PID:-}" ]; then
+    echo "==> [shutdown] Waiting for Geth to flush state and exit..."
+    wait "$GETH_PID" 2>/dev/null || true
+  fi
+
+  if [ -n "${IPFS_PID:-}" ]; then
+    echo "==> [shutdown] Waiting for IPFS to exit..."
+    wait "$IPFS_PID" 2>/dev/null || true
+  fi
+
+  echo "==> [shutdown] All background services stopped cleanly."
+  exit 0
+}
+
+trap 'shutdown_handler' SIGTERM SIGINT
+
 # --- 1. Init geth chain (idempotent) ---------------------------------------
 if [ ! -d /app/geth-data/geth/chaindata ]; then
   echo "==> [geth] Initializing chain from genesis..."
@@ -286,7 +316,7 @@ echo "=============================================================="
 echo " Node '$NODE_ROLE' startup complete. Tailing geth+ipfs..."
 echo "=============================================================="
 
-wait -n "$GETH_PID" "$IPFS_PID"
+wait -n "$GETH_PID" "$IPFS_PID" || true
 EXIT_CODE=$?
 echo "ERROR: a core process (geth or ipfs) exited. Container stopping." >&2
 exit "$EXIT_CODE"

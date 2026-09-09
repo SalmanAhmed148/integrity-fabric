@@ -15,6 +15,7 @@ services:
       dockerfile: Dockerfile
     container_name: police-node
     hostname: police-node
+    stop_grace_period: 30s
     networks:
       integrity_fabric_net:
         ipv4_address: 172.20.0.10
@@ -62,6 +63,7 @@ services:
       dockerfile: Dockerfile
     container_name: forensic-node
     hostname: forensic-node
+    stop_grace_period: 30s
     networks:
       integrity_fabric_net:
         ipv4_address: 172.20.0.11
@@ -111,6 +113,7 @@ services:
       dockerfile: Dockerfile
     container_name: court-node
     hostname: court-node
+    stop_grace_period: 30s
     networks:
       integrity_fabric_net:
         ipv4_address: 172.20.0.12
