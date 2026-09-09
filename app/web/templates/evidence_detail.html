@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Evidence #{{ evidence.id }} — Integrity Fabric{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Case {{ evidence.case_id }}</span>
+    <h1>Evidence #{{ evidence.id }}</h1>
+  </div>
+  <span class="chip {{ 'chip-pending' if evidence.status == 'TransferPending' else 'chip-active' }}">{{ evidence.status }}</span>
+</div>
+
+<p style="margin-top:-0.75rem; margin-bottom:1.5rem;">
+  <a href="{{ url_for('portal.public_verify', evidence_id=evidence.id) }}" target="_blank" style="font-size:0.85rem;">
+    Open Public Verification for Evidence #{{ evidence.id }} ↗
+  </a>
+</p>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Record Details</div>
+    <dl class="kv">
+      <dt>File Hash (SHA-256)</dt><dd class="hash">{{ evidence.file_hash }}</dd>
+      <dt>IPFS CID</dt><dd class="hash">{{ evidence.ipfs_cid }}</dd>
+      <dt>Uploader</dt><dd class="addr">{{ evidence.uploader }}</dd>
+      <dt>Current Custodian</dt><dd class="addr">{{ evidence.current_custodian }}</dd>
+      <dt>Recorded At</dt><dd>{{ evidence.timestamp }}</dd>
+      {% if legal_status %}
+        <dt>Legal Status</dt><dd><span class="chip chip-neutral">{{ legal_status }}</span></dd>
+      {% endif %}
+    </dl>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Custody Action</div>
+
+    {% if pending %}
+      <p class="muted" style="font-size:0.85rem;">
+        Transfer pending since {{ pending.initiated_at }}<br>
+        From <span class="addr">{{ pending.from }}</span> to <span class="addr">{{ pending.to }}</span><br>
+        Reason: {{ pending.reason }}
+      </p>
+      {% if is_pending_recipient %}
+        <div class="btn-row">
+          <form method="POST" action="{{ url_for('portal.accept_transfer', evidence_id=evidence.id) }}">
+            <button type="submit" class="btn btn-success">Accept Custody</button>
+          </form>
+          <form method="POST" action="{{ url_for('portal.reject_transfer', evidence_id=evidence.id) }}">
+            <button type="submit" class="btn btn-danger">Reject</button>
+          </form>
+        </div>
+      {% elif is_pending_sender %}
+        <form method="POST" action="{{ url_for('portal.cancel_transfer', evidence_id=evidence.id) }}">
+          <button type="submit" class="btn btn-outline">Cancel Transfer</button>
+        </form>
+      {% else %}
+        <p class="muted" style="font-size:0.82rem;">Awaiting action from the sender or recipient.</p>
+      {% endif %}
+
+    {% elif is_current_custodian %}
+      <form method="POST" action="{{ url_for('portal.initiate_transfer', evidence_id=evidence.id) }}">
+        <div class="field">
+          <label for="to_address">Transfer to (address)</label>
+          <input type="text" id="to_address" name="to_address" placeholder="0x..." required>
+        </div>
+        <div class="field">
+          <label for="reason">Reason</label>
+          <textarea id="reason" name="reason" placeholder="e.g. Forwarded for forensic analysis" required></textarea>
+        </div>
+        <button type="submit" class="btn">Initiate Transfer</button>
+      </form>
+    {% else %}
+      <p class="muted" style="font-size:0.85rem;">
+        You are not the current custodian of this evidence, so you cannot
+        initiate a transfer.
+      </p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">Chain of Custody</div>
+  {% if history %}
+    <ul class="timeline">
+      {% for h in history %}
+      <li>
+        <div class="t-when">{{ h.timestamp }}</div>
+        <div class="t-what">
+          <span class="addr">{{ h.from[:10] }}&hellip;</span> &rarr; <span class="addr">{{ h.to[:10] }}&hellip;</span><br>
+          <span class="muted">{{ h.reason }}</span>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">No completed transfers yet — still with the original uploader.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="card-title">Dispute Flags {% if flags %}({{ flags|length }}){% endif %}</div>
+  {% if flags %}
+    <ul class="timeline">
+      {% for f in flags %}
+      <li>
+        <div class="t-when">{{ f.timestamp }} &mdash; flagged by <span class="addr">{{ f.flagged_by[:10] }}&hellip;</span></div>
+        <div class="t-what">{{ f.reason }}</div>
+      </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">No disputes raised against this evidence.</p>
+  {% endif %}
+
+  <form method="POST" action="{{ url_for('portal.flag_evidence', evidence_id=evidence.id) }}" style="margin-top:1rem; border-top:1px solid var(--rule); padding-top:1rem;">
+    <div class="field">
+      <label for="flag_reason">Raise a dispute</label>
+      <textarea id="flag_reason" name="reason" placeholder="State the concern. This is permanent and does not alter the record."></textarea>
+    </div>
+    <button type="submit" class="btn btn-outline btn-sm">Flag This Evidence</button>
+  </form>
+</div>
+
+{% endblock %}

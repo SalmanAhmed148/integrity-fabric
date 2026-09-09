@@ -3,10 +3,15 @@
 
 # Blockchain Integration
 web3>=7.0.0
-eth-account==0.10.0
+eth-account>=0.13.6
 
 # IPFS Integration
+# NOTE: ipfshttpclient is unmaintained (since ~2021) and incompatible with
+# modern Kubo (v0.15+) - connections get reset. storage.py now talks to
+# Kubo's HTTP API directly via `requests` instead. Left here only in case
+# something else in the repo still imports it; safe to remove once confirmed unused.
 ipfshttpclient==0.7.0
+requests>=2.31.0
 
 # Smart Contract Compilation
 py-solc-x==2.0.5

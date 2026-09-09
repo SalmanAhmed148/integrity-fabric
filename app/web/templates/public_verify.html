@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Public Verification — Integrity Fabric</title>
+  <meta name="color-scheme" content="light">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="topbar">
+    <a class="brand" href="{{ url_for('portal.public_verify') }}">
+      <span class="seal seal-sm"><span class="seal-mark">IF</span></span>
+      <span class="brand-text">
+        <span class="brand-name">Integrity Fabric</span>
+        <span class="brand-tagline">Public Verification</span>
+      </span>
+    </a>
+  </div>
+
+  <div class="container" style="max-width: 620px;">
+    <div class="page-header">
+      <div>
+        <span class="eyebrow">No login required</span>
+        <h1>Verify Evidence</h1>
+      </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="flash flash-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class="card">
+      <p class="muted" style="margin-top:0; font-size:0.85rem;">
+        Enter an Evidence ID to check its integrity and legal status.
+        Optionally attach a file to verify it's the exact, unaltered file
+        on record — no case metadata, custody details, or personal
+        information is shown here.
+      </p>
+      <form method="POST" enctype="multipart/form-data">
+        <div class="field">
+          <label for="evidence_id">Evidence ID</label>
+          <input type="text" id="evidence_id" name="evidence_id" value="{{ evidence_id }}" placeholder="e.g. 1" required>
+          <div class="hint">This is the numeric record ID, not the Case ID.</div>
+        </div>
+        <div class="field">
+          <label for="verify_file">File to Verify (optional)</label>
+          <input type="file" id="verify_file" name="verify_file">
+          <div class="hint">Leave blank to just look up the recorded hash and status.</div>
+        </div>
+        <button type="submit" class="btn">Verify</button>
+      </form>
+    </div>
+
+    {% if hash_check %}
+    <div class="card" style="{% if hash_check.matches %}border-color:#2f6f4e; background:var(--success-soft);{% else %}border-color:#96342f; background:var(--danger-soft);{% endif %}">
+      <div class="card-title" style="{% if hash_check.matches %}border-color:#c3ddd0;{% else %}border-color:#e3c3c1;{% endif %}">
+        {% if hash_check.matches %}✓ File Matches Blockchain Record{% else %}✗ File Does NOT Match — Possible Tampering{% endif %}
+      </div>
+      <dl class="kv">
+        <dt>Uploaded File Hash</dt><dd class="hash">{{ hash_check.uploaded_hash }}</dd>
+        <dt>Recorded Hash</dt><dd class="hash">{{ result.file_hash }}</dd>
+      </dl>
+    </div>
+    {% endif %}
+
+    {% if result %}
+    <div class="card">
+      <div class="card-title">Evidence #{{ result.id }}</div>
+      <dl class="kv">
+        <dt>Custody Status</dt><dd><span class="chip {{ 'chip-pending' if result.status == 'TransferPending' else 'chip-active' }}">{{ result.status }}</span></dd>
+        {% if result.legal_status %}
+        <dt>Legal Status</dt><dd><span class="chip chip-neutral">{{ result.legal_status }}</span></dd>
+        {% endif %}
+        <dt>Recorded At</dt><dd>{{ result.timestamp }}</dd>
+        <dt>File Hash</dt><dd class="hash">{{ result.file_hash }}</dd>
+      </dl>
+    </div>
+    {% endif %}
+  </div>
+
+  <footer class="site-footer">
+    Integrity Fabric &mdash; Mehran University of Engineering &amp; Technology, Jamshoro
+  </footer>
+</body>
+</html>

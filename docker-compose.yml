@@ -1,85 +1,152 @@
-version: '3.8'
+networks:
+  integrity_fabric_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
 
 services:
   # =============================================================================
-  # GANACHE - Local Ethereum Blockchain
+  # Police Department Node
   # =============================================================================
-  blockchain:
-    image: trufflesuite/ganache:latest
-    container_name: integrity-fabric-blockchain
-    ports:
-      - "8545:8545"
-    command: >
-      --accounts 10
-      --defaultBalanceEther 1000
-      --host 0.0.0.0
-      --mnemonic "integrity fabric forensic blockchain custody evidence"
-      --gasLimit 8000000
-      --db /data
-    volumes:
-      - ganache_data:/data
-    networks:
-      - integrity-fabric-network
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8545"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  # =============================================================================
-  # IPFS - Decentralized File Storage
-  # =============================================================================
-  ipfs:
-    image: ipfs/go-ipfs:v0.7.0
-    container_name: integrity-fabric-ipfs
-    ports:
-      - "5001:5001"
-      - "8080:8080"
-      - "4001:4001"
-    volumes:
-      - ipfs_data:/data/ipfs
-    networks:
-      - integrity-fabric-network
-    healthcheck:
-      test: ["CMD", "ipfs", "id"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  # =============================================================================
-  # PYTHON BACKEND (Optional - for development)
-  # =============================================================================
-  backend:
+  police-node:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: integrity-fabric-backend
-    volumes:
-      - .:/app
-      - evidence_data:/app/evidence
-    working_dir: /app
-    environment:
-      - BLOCKCHAIN_URL=http://blockchain:8545
-      - IPFS_HOST=ipfs
-      - IPFS_PORT=5001
-      - PYTHONUNBUFFERED=1
-    depends_on:
-      blockchain:
-        condition: service_healthy
-      ipfs:
-        condition: service_healthy
+    container_name: police-node
+    hostname: police-node
     networks:
-      - integrity-fabric-network
-    command: tail -f /dev/null  # Keep container running
+      integrity_fabric_net:
+        ipv4_address: 172.20.0.10
+    ports:
+      - "127.0.0.1:8545:8545"   # Geth HTTP-RPC
+      - "30303:30303" # Geth P2P
+      - "127.0.0.1:5001:5001"   # IPFS API
+      - "127.0.0.1:8080:8080"   # IPFS Gateway
+      - "127.0.0.1:5000:5000"   # Flask backend
+    volumes:
+      - ./geth-data/police:/app/geth-data
+      - ./ipfs-data/police:/app/ipfs-data
+      - ./keystores:/app/keystores
+      - ./evidence:/app/evidence
+      - ./retrieved:/app/retrieved
+      - ./logs:/app/logs
+    environment:
+      - NODE_ROLE=police
+      - GETH_DATA_DIR=/app/geth-data
+      - IPFS_PATH=/app/ipfs-data
+      - IPFS_DATA_DIR=/app/ipfs-data
+      - CHIEF_PRIVATE_KEY=${CHIEF_PRIVATE_KEY}
+      - CHIEF_ADDRESS=${CHIEF_ADDRESS}
+      - POLICE_ADDRESS=${POLICE_ADDRESS}
+      - FORENSIC_ADDRESS=${FORENSIC_ADDRESS}
+      - COURT_ADDRESS=${COURT_ADDRESS}
+      - EVIDENCE_ENCRYPTION_KEY=${EVIDENCE_ENCRYPTION_KEY}
+      - CONTRACT_ADDRESS=${CONTRACT_ADDRESS}
+      - BLOCKCHAIN_URL=http://police-node:8545
+      - IPFS_HOST=police-node
+      - IPFS_PORT=5001
+      - BOOTNODES=${BOOTNODES}
+      - FORENSIC_IPFS_ID=${FORENSIC_IPFS_ID}
+      - COURT_IPFS_ID=${COURT_IPFS_ID}
+      - FORENSIC_ENODE=${FORENSIC_ENODE}
+      - COURT_ENODE=${COURT_ENODE}
+    command: ["/app/start-node.sh"]
 
-networks:
-  integrity-fabric-network:
-    driver: bridge
+  # =============================================================================
+  # Forensic Lab Node
+  # =============================================================================
+  forensic-node:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: forensic-node
+    hostname: forensic-node
+    networks:
+      integrity_fabric_net:
+        ipv4_address: 172.20.0.11
+    ports:
+      - "127.0.0.1:8546:8545"   # Geth HTTP-RPC
+      - "30304:30303" # Geth P2P
+      - "127.0.0.1:5002:5001"   # IPFS API
+      - "127.0.0.1:8081:8080"   # IPFS Gateway
+      - "127.0.0.1:5004:5000"   # Flask backend
+    volumes:
+      - ./geth-data/forensic:/app/geth-data
+      - ./ipfs-data/forensic:/app/ipfs-data
+      - ./keystores:/app/keystores
+      - ./evidence:/app/evidence
+      - ./retrieved:/app/retrieved
+      - ./logs:/app/logs
+    environment:
+      - NODE_ROLE=forensic
+      - GETH_DATA_DIR=/app/geth-data
+      - IPFS_PATH=/app/ipfs-data
+      - IPFS_DATA_DIR=/app/ipfs-data
+      # BUG FIX: these two were missing here before, so `--unlock ${CHIEF_ADDRESS}`
+      # resolved to an empty string inside this container.
+      - CHIEF_PRIVATE_KEY=${CHIEF_PRIVATE_KEY}
+      - CHIEF_ADDRESS=${CHIEF_ADDRESS}
+      - POLICE_ADDRESS=${POLICE_ADDRESS}
+      - FORENSIC_ADDRESS=${FORENSIC_ADDRESS}
+      - COURT_ADDRESS=${COURT_ADDRESS}
+      - EVIDENCE_ENCRYPTION_KEY=${EVIDENCE_ENCRYPTION_KEY}
+      - CONTRACT_ADDRESS=${CONTRACT_ADDRESS}
+      - BLOCKCHAIN_URL=http://forensic-node:8545
+      - IPFS_HOST=forensic-node
+      - IPFS_PORT=5001
+      - BOOTNODES=${BOOTNODES}
+      - POLICE_IPFS_ID=${POLICE_IPFS_ID}
+      - COURT_IPFS_ID=${COURT_IPFS_ID}
+      - POLICE_ENODE=${POLICE_ENODE}
+      - COURT_ENODE=${COURT_ENODE}
+    command: ["/app/start-node.sh"]
 
-volumes:
-  ganache_data:
-    driver: local
-  ipfs_data:
-    driver: local
-  evidence_data:
-    driver: local
+  # =============================================================================
+  # Court Node
+  # =============================================================================
+  court-node:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: court-node
+    hostname: court-node
+    networks:
+      integrity_fabric_net:
+        ipv4_address: 172.20.0.12
+    ports:
+      - "127.0.0.1:8547:8545"   # Geth HTTP-RPC
+      - "30305:30303" # Geth P2P
+      - "127.0.0.1:5003:5001"   # IPFS API
+      - "127.0.0.1:8082:8080"   # IPFS Gateway
+      - "127.0.0.1:5005:5000"   # Flask backend
+    volumes:
+      - ./geth-data/court:/app/geth-data
+      - ./ipfs-data/court:/app/ipfs-data
+      - ./keystores:/app/keystores
+      - ./evidence:/app/evidence
+      - ./retrieved:/app/retrieved
+      - ./logs:/app/logs
+    environment:
+      - NODE_ROLE=court
+      - GETH_DATA_DIR=/app/geth-data
+      - IPFS_PATH=/app/ipfs-data
+      - IPFS_DATA_DIR=/app/ipfs-data
+      # BUG FIX: these two were missing here before, so `--unlock ${CHIEF_ADDRESS}`
+      # resolved to an empty string inside this container.
+      - CHIEF_PRIVATE_KEY=${CHIEF_PRIVATE_KEY}
+      - CHIEF_ADDRESS=${CHIEF_ADDRESS}
+      - POLICE_ADDRESS=${POLICE_ADDRESS}
+      - FORENSIC_ADDRESS=${FORENSIC_ADDRESS}
+      - COURT_ADDRESS=${COURT_ADDRESS}
+      - EVIDENCE_ENCRYPTION_KEY=${EVIDENCE_ENCRYPTION_KEY}
+      - CONTRACT_ADDRESS=${CONTRACT_ADDRESS}
+      - BLOCKCHAIN_URL=http://court-node:8545
+      - IPFS_HOST=court-node
+      - IPFS_PORT=5001
+      - BOOTNODES=${BOOTNODES}
+      - POLICE_IPFS_ID=${POLICE_IPFS_ID}
+      - FORENSIC_IPFS_ID=${FORENSIC_IPFS_ID}
+      - POLICE_ENODE=${POLICE_ENODE}
+      - FORENSIC_ENODE=${FORENSIC_ENODE}
+    command: ["/app/start-node.sh"]

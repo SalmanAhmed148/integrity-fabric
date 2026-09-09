@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Submit Evidence — Integrity Fabric{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <span class="eyebrow">New Submission</span>
+    <h1>Submit Evidence</h1>
+  </div>
+</div>
+
+<div class="card" style="max-width: 560px;">
+  <p class="muted" style="margin-top:0; font-size: 0.85rem;">
+    The file is hashed (SHA-256), encrypted (AES-256-GCM), pinned to IPFS,
+    and the hash + case ID are recorded on-chain under your signature —
+    all in one step.
+  </p>
+  <form method="POST" enctype="multipart/form-data">
+    <div class="field">
+      <label for="case_id">Case ID</label>
+      <input type="text" id="case_id" name="case_id" value="{{ case_id }}" placeholder="CASE-2026-0417" required>
+    </div>
+    <div class="field">
+      <label for="evidence_file">Evidence File</label>
+      <input type="file" id="evidence_file" name="evidence_file" required>
+      <div class="hint">Any file type. Large files may take a moment to hash and upload.</div>
+    </div>
+    <button type="submit" class="btn">Submit to Registry</button>
+  </form>
+</div>
+
+{% endblock %}

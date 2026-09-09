@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Evidence Registry — Integrity Fabric{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Registry</span>
+    <h1>Evidence</h1>
+  </div>
+</div>
+
+<div class="card">
+  <form method="GET" style="display:flex; gap:0.6rem; align-items:flex-end;">
+    <div class="field" style="flex:1; margin-bottom:0;">
+      <label for="case">Filter by Case ID</label>
+      <input type="text" id="case" name="case" value="{{ search_case }}" placeholder="Leave blank to show most recent">
+    </div>
+    <button type="submit" class="btn btn-outline">Search</button>
+    {% if search_case %}<a href="{{ url_for('portal.evidence_list') }}" class="btn btn-outline">Clear</a>{% endif %}
+  </form>
+</div>
+
+<div class="card">
+  {% if error %}
+    <p class="muted">{{ error }}</p>
+  {% elif items %}
+    {% for ev in items %}
+    <a class="evidence-row" href="{{ url_for('portal.evidence_detail', evidence_id=ev.id) }}">
+      <span class="ev-id">#{{ ev.id }}</span>
+      <span class="ev-meta">
+        <div class="ev-case">{{ ev.case_id }}</div>
+        <div class="ev-hash">{{ ev.file_hash[:24] }}&hellip;</div>
+      </span>
+      <span class="chip {{ 'chip-pending' if ev.status == 'TransferPending' else 'chip-active' }}">{{ ev.status }}</span>
+    </a>
+    {% endfor %}
+  {% else %}
+    <div class="empty-state">
+      {% if search_case %}
+        No evidence found for case <strong>{{ search_case }}</strong>.
+      {% else %}
+        No evidence submitted yet. <a href="{{ url_for('portal.submit_evidence') }}">Submit the first item.</a>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+
+{% endblock %}

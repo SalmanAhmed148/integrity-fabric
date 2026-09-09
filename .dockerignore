@@ -1,0 +1,9 @@
+geth-data/
+ipfs-data/
+evidence/
+retrieved/
+logs/
+keystores/
+tmp_keystore/
+.git/
+.env

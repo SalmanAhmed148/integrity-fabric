@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Integrity Fabric{% endblock %}</title>
+  <meta name="color-scheme" content="light">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  {% if current_user.is_authenticated %}
+  <div class="topbar">
+    <a class="brand" href="{{ url_for('portal.dashboard') }}">
+      <span class="seal seal-sm"><span class="seal-mark">IF</span></span>
+      <span class="brand-text">
+        <span class="brand-name">Integrity Fabric</span>
+        <span class="brand-tagline">Chain of Custody Registry</span>
+      </span>
+    </a>
+    <nav class="nav-links">
+      <a href="{{ url_for('portal.dashboard') }}" class="{{ 'active' if request.endpoint == 'portal.dashboard' }}">Dashboard</a>
+      <a href="{{ url_for('portal.submit_evidence') }}" class="{{ 'active' if request.endpoint == 'portal.submit_evidence' }}">Submit Evidence</a>
+      <a href="{{ url_for('portal.evidence_list') }}" class="{{ 'active' if request.endpoint in ['portal.evidence_list', 'portal.evidence_detail'] }}">Evidence</a>
+      <a href="{{ url_for('admin.panel') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('admin.') }}">Admin Panel</a>
+      <a href="{{ url_for('portal.public_verify') }}" target="_blank">Public Verification ↗</a>
+      <div class="user-chip">
+        <span>
+          <span class="name">{{ current_user.full_name }}</span><br>
+          <span class="role">{{ current_user.role_label }}</span>
+        </span>
+        <form method="POST" action="{{ url_for('auth.logout') }}" style="display:inline">
+          <button type="submit">Sign out</button>
+        </form>
+      </div>
+    </nav>
+  </div>
+  <div style="background:#1b2138; text-align:right; padding:0.25rem 1.5rem;">
+    <a href="{{ url_for('auth.change_password') }}" style="color:#a7adbb; font-size:0.76rem; text-decoration:none;">Change password</a>
+  </div>
+  {% endif %}
+
+  <div class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          {% if category != 'credentials' %}
+          <div class="flash flash-{{ category }}">{{ message }}</div>
+          {% endif %}
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </div>
+
+  <footer class="site-footer">
+    Integrity Fabric &mdash; Mehran University of Engineering &amp; Technology, Jamshoro
+  </footer>
+</body>
+</html>
