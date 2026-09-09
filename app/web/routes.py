@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 from flask import (
-    Blueprint, render_template, redirect, url_for, request, flash, current_app
+    Blueprint, render_template, redirect, url_for, request, flash
 )
 from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
@@ -25,7 +25,6 @@ MAX_EVIDENCE_LIST = 50  # cap the "recent evidence" scan for portal responsivene
 @bp.route('/')
 @login_required
 def dashboard():
-    from pathlib import Path
     keystore_missing = not Path(current_user.keystore_dir).exists()
 
     node_status = None
@@ -272,17 +271,6 @@ def flag_evidence(evidence_id):
 
 @bp.route('/verify', methods=['GET', 'POST'])
 def public_verify():
-    """
-    Public, unauthenticated verification page - matches the Tier 3 access
-    model from the Semester 8 plan: anyone can check integrity + legal
-    status by evidence ID, without seeing sensitive case metadata.
-
-    Also supports the actual "drag-and-drop verification experience"
-    described in the thesis: upload a file alongside an Evidence ID and
-    get a direct PASS/FAIL on whether that exact file matches the
-    on-chain record - this is the real tamper-detection check, not just
-    a lookup of what hash is on file.
-    """
     result = None
     hash_check = None
     evidence_id_raw = request.values.get('evidence_id', '').strip()
@@ -320,14 +308,9 @@ def public_verify():
             flash(f'Could not find evidence #{eid}: {e}', 'error')
             return render_template('public_verify.html', result=None, evidence_id=evidence_id_raw)
 
-        # Optional file upload: hash it locally and compare to the
-        # on-chain record. This is the actual tamper check - a plain
-        # lookup only shows what hash IS on record, this proves whether
-        # a specific file matches it.
         uploaded = request.files.get('verify_file')
         if uploaded and uploaded.filename:
             from app.backend.hasher import FileHasher
-            import tempfile
             tmp_dir = Path(tempfile.gettempdir()) / 'integrity_fabric_verify'
             tmp_dir.mkdir(exist_ok=True)
             tmp_path = tmp_dir / f"verify_{os.urandom(4).hex()}_{uploaded.filename}"

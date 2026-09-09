@@ -1,29 +1,11 @@
 #!/bin/bash
 # =============================================================================
 # add_static_nodes.sh - Add persistent peer reconnection to an EXISTING
-# network, with ZERO data loss.
+# network using Geth v1.13+ config.toml format with ZERO data loss.
 #
 # WHY THIS EXISTS:
-# Your current start-node.sh relies entirely on a bash loop calling
-# admin_addPeer every 5s AFTER geth has already booted. That's a real gap:
-# for the first several seconds of every restart - and any time the loop
-# has to re-establish a dropped connection - this node has 0 peers by
-# design, not by accident. static-nodes.json fixes this at the geth level:
-# geth reconnects to listed peers immediately on boot and keeps retrying
-# automatically for the life of the process, with no bash loop involved.
-#
-# THE MISTAKE THAT MADE THIS LOOK BROKEN BEFORE:
-# static-nodes.json must live at <datadir>/geth/static-nodes.json - note
-# the nested `geth/` subdirectory. A file placed at <datadir>/static-nodes.json
-# (one level too high) is silently ignored by geth, which is
-# indistinguishable from "this feature doesn't work" unless you know to
-# check the exact path. Current geth docs confirm the feature is fully
-# supported at the correct path.
-#
-# This script only WRITES A FILE into your existing, already-initialized
-# geth-data/*/geth/ directories - it does not touch chaindata, does not
-# require `docker-compose down -v`, and does not lose any on-chain state.
-# You only need to restart the containers afterward for geth to pick it up.
+# Geth v1.13+ deprecated static-nodes.json in favor of [Node.P2P] StaticNodes
+# inside a Geth TOML config file.
 #
 # Usage:
 #   ./add_static_nodes.sh
@@ -60,20 +42,22 @@ write_static_nodes() {
     return 1
   fi
 
-  local json="["
+  local toml="[Node.P2P]\nStaticNodes = [\n"
   local first=1
   for enode in "$@"; do
-    if [ $first -eq 0 ]; then json="${json},"; fi
-    json="${json}\n  \"${enode}\""
+    if [ $first -eq 0 ]; then toml="${toml},\n"; fi
+    toml="${toml}  \"${enode}\""
     first=0
   done
-  json="${json}\n]"
+  toml="${toml}\n]\n"
 
-  echo -e "$json" > "${target_dir}/static-nodes.json"
-  echo -e "${GREEN}  ✓ Wrote ${target_dir}/static-nodes.json${NC}"
+  echo -e "$toml" > "${target_dir}/config.toml"
+  # Also write to parent geth-data directory for standard config lookup
+  echo -e "$toml" > "geth-data/${node_name}/config.toml"
+  echo -e "${GREEN}  ✓ Wrote ${target_dir}/config.toml${NC}"
 }
 
-echo -e "${YELLOW}Writing static-nodes.json for each node (pointing at the other two)...${NC}"
+echo -e "${YELLOW}Writing config.toml with StaticNodes for each node...${NC}"
 
 write_static_nodes "police"   "$FORENSIC_ENODE" "$COURT_ENODE"
 write_static_nodes "forensic" "$POLICE_ENODE"   "$COURT_ENODE"
