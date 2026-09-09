@@ -1,3 +1,35 @@
+def get_node_for_department(department: str = None):
+    mapping = {
+        'Forensic Lab': 'forensic',
+        'ForensicLab': 'forensic',
+        'forensic': 'forensic',
+        'Court': 'court',
+        'court': 'court',
+        'Police': 'police',
+        'police': 'police'
+    }
+    label = mapping.get(department, 'police')
+    node = next((n for n in NODES if n[0] == label), None)
+    if node:
+        _, rpc, host, port = node
+        try:
+            from web3 import Web3
+            w3 = Web3(Web3.HTTPProvider(rpc, request_kwargs={'timeout': 2}))
+            if w3.is_connected():
+                return node
+        except Exception:
+            pass
+    return get_working_node()
+
+
+def _resolve_user_passphrase(keystore_dir: str) -> str:
+    p = Path(keystore_dir)
+    if (p / 'passphrase.txt').is_file():
+        return str(p / 'passphrase.txt')
+    if (p.parent / 'passphrase.txt').is_file():
+        return str(p.parent / 'passphrase.txt')
+    return './keystores/passphrase.txt'
+
 """
 utils.py - Shared helpers for the Integrity Fabric web portal.
 
@@ -82,11 +114,7 @@ def get_connector_for_user(user, node_label: Optional[str] = None) -> Blockchain
     connector = BlockchainConnector(provider_url=rpc_url)
     connector.connect()
     connector.load_contract(CONTRACT_ADDRESS)
-    connector.set_account_from_keystore(
-        keystore_dir=user.keystore_dir,
-        passphrase_file=user.passphrase_file or './keystores/passphrase.txt',
-        address=user.eth_address,
-    )
+    connector.set_account_from_keystore(keystore_dir=user.keystore_dir, passphrase_file=_resolve_user_passphrase(user.keystore_dir), address=getattr(user, "address", getattr(user, "eth_address", None)))
     return connector
 
 
@@ -104,11 +132,7 @@ def get_orchestrator_for_user(user) -> EvidenceOrchestrator:
         ipfs_port=ipfs_port,
     )
     orchestrator.connector.load_contract(CONTRACT_ADDRESS)
-    orchestrator.connector.set_account_from_keystore(
-        keystore_dir=user.keystore_dir,
-        passphrase_file=user.passphrase_file or './keystores/passphrase.txt',
-        address=user.eth_address,
-    )
+    orchestrator.connector.set_account_from_keystore(keystore_dir=user.keystore_dir, passphrase_file=_resolve_user_passphrase(user.keystore_dir), address=getattr(user, "address", getattr(user, "eth_address", None)))
     return orchestrator
 
 

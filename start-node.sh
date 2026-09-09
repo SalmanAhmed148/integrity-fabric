@@ -212,7 +212,7 @@ echo "==> [geth] Waiting for peer connections..."
 PEERS_READY=0
 for i in $(seq 1 90); do
   PEER_COUNT=$(get_peer_count)
-  if [ "${PEER_COUNT:-0}" -ge 1 ] 2>/dev/null; then
+  if [ "${PEER_COUNT:-0}" -ge 2 ] 2>/dev/null; then
     echo "==> [geth] Connected to $PEER_COUNT peer(s) (after ${i}s)."
     PEERS_READY=1
     break
@@ -245,7 +245,7 @@ start_mining_when_safe() {
   for i in $(seq 1 60); do
     PEER_COUNT=$(get_peer_count)
     SYNCED=$(is_fully_synced)
-    if [ "${PEER_COUNT:-0}" -ge 1 ] 2>/dev/null && [ "$SYNCED" = "true" ]; then
+    if [ "${PEER_COUNT:-0}" -ge 2 ] 2>/dev/null && [ "$SYNCED" = "true" ]; then
       curl -s -X POST -H "Content-Type: application/json" \
         --data '{"jsonrpc":"2.0","method":"miner_start","params":[],"id":1}' \
         http://127.0.0.1:8545 >/dev/null 2>&1
