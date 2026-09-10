@@ -186,6 +186,86 @@
 </div>
 {% endif %}
 
+{% if caps.is_chief %}
+<div class="card">
+  <div class="card-title">Whitelist Judge</div>
+  <form method="POST" action="{{ url_for('admin.whitelist_judge') }}">
+    <div class="field">
+      <label>Identity</label>
+      <div style="display:flex; gap:1.25rem; font-size:0.85rem; font-weight:400; margin-top:0.3rem;">
+        <label style="display:inline-flex; align-items:center; gap:0.4rem; font-weight:400;">
+          <input type="radio" name="judge_identity_mode" value="generate" checked onchange="toggleJudgeIdentityFields()" style="width:auto;">
+          Generate a new identity automatically
+        </label>
+        <label style="display:inline-flex; align-items:center; gap:0.4rem; font-weight:400;">
+          <input type="radio" name="judge_identity_mode" value="existing" onchange="toggleJudgeIdentityFields()" style="width:auto;">
+          Use an existing address
+        </label>
+      </div>
+    </div>
+
+    <div id="judge-existing-identity-fields" style="display:none;">
+      <div class="field">
+        <label for="judge_address">Existing On-chain Address</label>
+        <input type="text" id="judge_address" name="judge_address" placeholder="0x...">
+      </div>
+      <div class="field">
+        <label for="judge_keystore_dir">Existing Keystore Directory</label>
+        <input type="text" id="judge_keystore_dir" name="judge_keystore_dir" placeholder="./personal-keystores/name">
+      </div>
+      <div class="field">
+        <label for="judge_passphrase_file">Passphrase File</label>
+        <input type="text" id="judge_passphrase_file" name="judge_passphrase_file" placeholder="./personal-keystores/name/passphrase.txt">
+        <div class="hint">Leave blank only if this keystore uses the shared node passphrase - most personal keystores don't.</div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="judge_name">Full Name</label>
+      <input type="text" id="judge_name" name="judge_name" required>
+    </div>
+    <div class="field">
+      <label for="judge_badge">Badge / Bench ID</label>
+      <input type="text" id="judge_badge" name="judge_badge" required>
+    </div>
+    <div class="field">
+      <label for="judge_username">Portal Username</label>
+      <input type="text" id="judge_username" name="judge_username" required>
+    </div>
+    <div class="field">
+      <label for="judge_fund_amount">Fund New Account (ETH)</label>
+      <input type="text" id="judge_fund_amount" name="judge_fund_amount" value="5" placeholder="Leave blank to skip">
+    </div>
+    <button type="submit" class="btn">Whitelist Judge &amp; Create Login</button>
+  </form>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Appoint Chief Justice</div>
+    <p class="muted" style="font-size:0.85rem;">Must already be a whitelisted judge. Enter their address directly - see note below if you'd rather pick from a list.</p>
+    <form method="POST" action="{{ url_for('admin.appoint_chief_justice') }}" style="display:flex; gap:0.6rem; align-items:flex-end;">
+      <div class="field" style="flex:1; margin-bottom:0;">
+        <label for="chief_justice_address">Judge's Address</label>
+        <input type="text" id="chief_justice_address" name="chief_justice_address" placeholder="0x..." required>
+      </div>
+      <button type="submit" class="btn btn-outline">Appoint</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Remove Judge</div>
+    <form method="POST" action="{{ url_for('admin.remove_judge') }}" style="display:flex; gap:0.6rem; align-items:flex-end;">
+      <div class="field" style="flex:1; margin-bottom:0;">
+        <label for="remove_judge_address">Judge's Address</label>
+        <input type="text" id="remove_judge_address" name="remove_judge_address" placeholder="0x..." required>
+      </div>
+      <button type="submit" class="btn btn-danger">Remove</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
 <script>
 function toggleIdentityFields() {
   var existing = document.querySelector('input[name="identity_mode"][value="existing"]').checked;
@@ -199,6 +279,13 @@ function toggleAdminCheckbox() {
   var box = document.getElementById('also-appoint-admin-field');
   if (!dept || !box) return;
   box.style.display = (dept.value === 'Police' || dept.value === 'ForensicLab') ? 'block' : 'none';
+}
+function toggleJudgeIdentityFields() {
+  var existing = document.querySelector('input[name="judge_identity_mode"][value="existing"]').checked;
+  var box = document.getElementById('judge-existing-identity-fields');
+  box.style.display = existing ? 'block' : 'none';
+  document.getElementById('judge_address').required = existing;
+  document.getElementById('judge_keystore_dir').required = existing;
 }
 </script>
 

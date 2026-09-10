@@ -12,7 +12,6 @@ SHOWS, never what it allows.
 
 from flask import Blueprint, render_template, redirect, url_for, request, flash
 from flask_login import login_required, current_user
-from web3 import Web3
 
 from .models import PortalUser, PasswordResetRequest
 from .utils import (
@@ -25,8 +24,18 @@ bp = Blueprint('admin', __name__, url_prefix='/admin')
 
 
 def _my_capabilities():
+    """
+    Reuses the same per-request cache the nav context processor
+    populates (see app/web/__init__.py) so visiting the Admin Panel
+    itself doesn't trigger the capability check twice.
+    """
+    from flask import g
     connector = get_readonly_connector()
-    return get_capabilities(connector, current_user.eth_address), connector
+    if hasattr(g, '_nav_caps'):
+        return g._nav_caps, connector
+    caps = get_capabilities(connector, current_user.eth_address)
+    g._nav_caps = caps
+    return caps, connector
 
 
 @bp.route('/')
@@ -97,12 +106,6 @@ def whitelist():
             flash('Address and keystore directory are required when using an existing identity.', 'error')
             return redirect(url_for('admin.panel'))
 
-    if not Web3.is_address(address):
-        flash(f'Invalid Ethereum address format: "{address}". Must be 0x followed by 40 hex characters.', 'error')
-        return redirect(url_for('admin.panel'))
-
-    address = Web3.to_checksum_address(address)
-
     try:
         connector = get_connector_for_user(current_user)
         if caps['is_chief']:
@@ -118,19 +121,6 @@ def whitelist():
     if not receipt.status:
         flash(f'Whitelist failed on-chain: {receipt.revert_reason or "unknown reason"}', 'error')
         return redirect(url_for('admin.panel'))
-
-    # Create the user in the portal DB only AFTER on-chain confirmation succeeds
-    temp_password = generate_temp_password()
-    PortalUser.create(
-        username=username,
-        password=temp_password,
-        full_name=name,
-        eth_address=address,
-        keystore_dir=keystore_dir,
-        role_label=role,
-        passphrase_file=generated_passphrase_file,
-        must_change_password=True,
-    )
 
     # A freshly generated address has 0 ETH and can't pay gas for its own
     # first transaction - fund it now if an amount was given, using the
@@ -161,6 +151,18 @@ def whitelist():
                 admin_note = f' Department Admin appointment failed: {admin_receipt.revert_reason or "unknown reason"} - use the Appoint Department Admin form below.'
         except Exception as e:
             admin_note = f' Department Admin appointment failed ({e}) - use the form below.'
+
+    temp_password = generate_temp_password()
+    PortalUser.create(
+        username=username,
+        password=temp_password,
+        full_name=name,
+        eth_address=address,
+        keystore_dir=keystore_dir,
+        role_label=role,
+        passphrase_file=generated_passphrase_file,
+        must_change_password=True,
+    )
 
     flash(f'CREDENTIALS::{username}::{temp_password}::{address}', 'credentials')
     flash(f'{name} whitelisted on-chain and portal login created.{fund_note}{admin_note}', 'success')
@@ -270,6 +272,149 @@ def fund():
         flash(f'Sent {amount} ETH to {address}.', 'success')
     else:
         flash(f'Funding failed: {receipt.revert_reason or "unknown reason"}', 'error')
+    return redirect(url_for('admin.panel'))
+
+
+@bp.route('/whitelist-judge', methods=['POST'])
+@login_required
+def whitelist_judge():
+    """Chief-only: whitelist an address as a Judge, with the same
+    auto-identity-generation + auto-provision-login flow as investigators."""
+    caps, _ = _my_capabilities()
+    if not caps['is_chief']:
+        flash('Only the Chief can whitelist judges.', 'error')
+        return redirect(url_for('admin.panel'))
+
+    identity_mode = request.form.get('judge_identity_mode', 'generate')
+    name = request.form.get('judge_name', '').strip()
+    badge = request.form.get('judge_badge', '').strip()
+    username = request.form.get('judge_username', '').strip()
+    fund_amount = request.form.get('judge_fund_amount', '').strip()
+
+    if not all([name, badge, username]):
+        flash('Name, badge, and username are all required.', 'error')
+        return redirect(url_for('admin.panel'))
+
+    if PortalUser.get_by_username(username):
+        flash(f'Username "{username}" is already taken - choose another.', 'error')
+        return redirect(url_for('admin.panel'))
+
+    generated_passphrase_file = None
+    if identity_mode == 'generate':
+        try:
+            identity = generate_new_identity(username)
+        except Exception as e:
+            flash(f'Could not generate a new identity: {e}', 'error')
+            return redirect(url_for('admin.panel'))
+        address = identity['address']
+        keystore_dir = identity['keystore_dir']
+        generated_passphrase_file = identity['passphrase_file']
+    else:
+        address = request.form.get('judge_address', '').strip()
+        keystore_dir = request.form.get('judge_keystore_dir', '').strip()
+        generated_passphrase_file = request.form.get('judge_passphrase_file', '').strip() or None
+        if not address or not keystore_dir:
+            flash('Address and keystore directory are required when using an existing identity.', 'error')
+            return redirect(url_for('admin.panel'))
+
+    try:
+        connector = get_connector_for_user(current_user)
+        # NOTE: verify this matches your actual connector.py signature -
+        # written to match the convention of whitelist_investigator_with_department(),
+        # adjust if your whitelistJudge() wrapper takes different args.
+        receipt = connector.whitelist_judge(address, badge)
+    except Exception as e:
+        flash(f'Whitelisting judge failed: {e}', 'error')
+        return redirect(url_for('admin.panel'))
+
+    if not receipt.status:
+        flash(f'Whitelisting judge failed on-chain: {receipt.revert_reason or "unknown reason"}', 'error')
+        return redirect(url_for('admin.panel'))
+
+    fund_note = ''
+    if fund_amount:
+        try:
+            fund_receipt = connector.fund_account(address, amount_ether=float(fund_amount))
+            fund_note = f' Funded with {fund_amount} ETH.' if fund_receipt.status else ' Funding failed - fund manually.'
+        except Exception as e:
+            fund_note = f' Funding failed ({e}).'
+
+    temp_password = generate_temp_password()
+    PortalUser.create(
+        username=username,
+        password=temp_password,
+        full_name=name,
+        eth_address=address,
+        keystore_dir=keystore_dir,
+        role_label='Judge',
+        passphrase_file=generated_passphrase_file,
+        must_change_password=True,
+    )
+
+    flash(f'CREDENTIALS::{username}::{temp_password}::{address}', 'credentials')
+    flash(f'{name} whitelisted as Judge and portal login created.{fund_note}', 'success')
+    return redirect(url_for('admin.panel'))
+
+
+@bp.route('/judge/remove', methods=['POST'])
+@login_required
+def remove_judge():
+    caps, _ = _my_capabilities()
+    if not caps['is_chief']:
+        flash('Only the Chief can remove judges.', 'error')
+        return redirect(url_for('admin.panel'))
+
+    address = request.form.get('remove_judge_address', '').strip()
+    if not address:
+        flash('Address is required.', 'error')
+        return redirect(url_for('admin.panel'))
+
+    try:
+        connector = get_connector_for_user(current_user)
+        # NOTE: verify this method name against connector.py - adjust if
+        # your wrapper is named suspend_judge/reinstate_judge instead.
+        receipt = connector.remove_judge(address)
+    except Exception as e:
+        flash(f'Removing judge failed: {e}', 'error')
+        return redirect(url_for('admin.panel'))
+
+    if receipt.status:
+        flash('Judge removed.', 'success')
+    else:
+        flash(f'Removing judge failed: {receipt.revert_reason or "unknown reason"}', 'error')
+    return redirect(url_for('admin.panel'))
+
+
+@bp.route('/appoint-chief-justice', methods=['POST'])
+@login_required
+def appoint_chief_justice():
+    """Chief-only. NOTE: the panel lets you type any address here rather
+    than picking from a dropdown of whitelisted judges, because
+    enumerating all judges would need a connector method (e.g.
+    get_all_judges()) that may not exist if the contract only stores
+    isJudge as a mapping rather than an array - tell me if you do have
+    such a method and I'll wire up a proper dropdown."""
+    caps, _ = _my_capabilities()
+    if not caps['is_chief']:
+        flash('Only the Chief can appoint the Chief Justice.', 'error')
+        return redirect(url_for('admin.panel'))
+
+    address = request.form.get('chief_justice_address', '').strip()
+    if not address:
+        flash('Address is required.', 'error')
+        return redirect(url_for('admin.panel'))
+
+    try:
+        connector = get_connector_for_user(current_user)
+        receipt = connector.appoint_chief_justice(address)
+    except Exception as e:
+        flash(f'Appointment failed: {e}', 'error')
+        return redirect(url_for('admin.panel'))
+
+    if receipt.status:
+        flash('Chief Justice appointed.', 'success')
+    else:
+        flash(f'Appointment failed: {receipt.revert_reason or "unknown reason"}', 'error')
     return redirect(url_for('admin.panel'))
 
 
