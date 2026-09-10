@@ -266,6 +266,30 @@
 </div>
 {% endif %}
 
+{% if caps.is_chief or caps.is_guardian or caps.is_chief_justice or caps.admin_department %}
+<div class="card">
+  <div class="card-title">Guardian Governance (Chief Rotation)</div>
+  <p class="muted" style="font-size:0.85rem;">Propose, approve, or cancel a Chief rotation proposal as a Guardian.</p>
+  
+  <form method="POST" action="{{ url_for('admin.guardian_propose') }}" style="display:flex; gap:0.6rem; align-items:flex-end; margin-bottom:1rem;">
+    <div class="field" style="flex:1; margin-bottom:0;">
+      <label for="new_chief">Propose New Chief Address</label>
+      <input type="text" id="new_chief" name="new_chief" placeholder="0x..." required>
+    </div>
+    <button type="submit" class="btn">Propose</button>
+  </form>
+
+  <div style="display:flex; gap:0.6rem;">
+    <form method="POST" action="{{ url_for('admin.guardian_approve') }}">
+      <button type="submit" class="btn btn-success">Approve Rotation</button>
+    </form>
+    <form method="POST" action="{{ url_for('admin.guardian_cancel') }}">
+      <button type="submit" class="btn btn-danger">Cancel Proposal</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
 <script>
 function toggleIdentityFields() {
   var existing = document.querySelector('input[name="identity_mode"][value="existing"]').checked;
