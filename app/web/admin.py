@@ -189,6 +189,16 @@ def suspend():
         return redirect(url_for('admin.panel'))
 
     if receipt.status:
+        target_user = PortalUser.get_by_address(address) if hasattr(PortalUser, 'get_by_address') else None
+        if not target_user:
+            # Fallback lookup if get_by_address is not defined on PortalUser model
+            from .models import get_db
+            conn = get_db()
+            row = conn.execute('SELECT id FROM portal_users WHERE LOWER(eth_address) = LOWER(?)', (address,)).fetchone()
+            if row:
+                target_user = PortalUser.get_by_id(row['id'])
+        if target_user:
+            target_user.set_active(False)
         flash('Investigator suspended.', 'success')
     else:
         flash(f'Suspend failed: {receipt.revert_reason or "unknown reason"}', 'error')
@@ -215,6 +225,16 @@ def reinstate():
         return redirect(url_for('admin.panel'))
 
     if receipt.status:
+        target_user = PortalUser.get_by_address(address) if hasattr(PortalUser, 'get_by_address') else None
+        if not target_user:
+            # Fallback lookup if get_by_address is not defined on PortalUser model
+            from .models import get_db
+            conn = get_db()
+            row = conn.execute('SELECT id FROM portal_users WHERE LOWER(eth_address) = LOWER(?)', (address,)).fetchone()
+            if row:
+                target_user = PortalUser.get_by_id(row['id'])
+        if target_user:
+            target_user.set_active(True)
         flash('Investigator reinstated.', 'success')
     else:
         flash(f'Reinstate failed: {receipt.revert_reason or "unknown reason"}', 'error')
@@ -250,10 +270,10 @@ def appoint_admin():
 @bp.route('/fund', methods=['POST'])
 @login_required
 def fund():
-    """Chief-only: send ETH to any address."""
+    """Chief & Dept Admin: send ETH to any address."""
     caps, _ = _my_capabilities()
-    if not caps['is_chief']:
-        flash('Only the Chief can send funds directly.', 'error')
+    if not (caps['is_chief'] or caps['admin_department']):
+        flash('Not authorized to send funds.', 'error')
         return redirect(url_for('admin.panel'))
 
     address = request.form.get('fund_address', '').strip()
