@@ -275,7 +275,7 @@ def update_legal_status(evidence_id):
         return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
 
     if receipt.status:
-        flash(f'Ruling recorded: {status}. Reason (not yet on-chain): "{reason}"', 'success')
+        flash(f'Judicial ruling recorded on-chain: {status}', 'success')
     else:
         flash(f'Ruling failed on-chain: {receipt.revert_reason or "unknown reason"}', 'error')
     return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
