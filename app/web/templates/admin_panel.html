@@ -266,7 +266,7 @@
 </div>
 {% endif %}
 
-{% if caps.is_chief or caps.is_guardian or caps.is_chief_justice or caps.admin_department %}
+{% if (caps.is_guardian or caps.is_chief_justice or caps.admin_department) and not caps.is_chief %}
 <div class="card">
   <div class="card-title">Guardian Governance (Chief Rotation)</div>
   <p class="muted" style="font-size:0.85rem;">Propose, approve, or cancel a Chief rotation proposal as a Guardian.</p>
