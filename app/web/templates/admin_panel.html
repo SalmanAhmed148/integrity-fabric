@@ -169,6 +169,7 @@
   </form>
 </div>
 
+{% if caps.is_chief or caps.admin_department %}
 <div class="card">
   <div class="card-title">Top Up Account Balance</div>
   <p class="muted" style="font-size:0.85rem;">For topping up any address directly - e.g. a Department Admin's own account if it started at 0 ETH.</p>
