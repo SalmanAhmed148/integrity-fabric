@@ -7,14 +7,14 @@ import tempfile
 from pathlib import Path
 
 from flask import (
-    Blueprint, render_template, redirect, url_for, request, flash
+    Blueprint, render_template, redirect, url_for, request, flash, current_app
 )
 from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
 
 from .utils import (
     get_orchestrator_for_user, get_connector_for_user, get_readonly_connector,
-    get_working_node
+    get_working_node, get_preferred_node, get_capabilities
 )
 
 bp = Blueprint('portal', __name__)
@@ -25,12 +25,31 @@ MAX_EVIDENCE_LIST = 50  # cap the "recent evidence" scan for portal responsivene
 @bp.route('/')
 @login_required
 def dashboard():
+    from pathlib import Path
     keystore_missing = not Path(current_user.keystore_dir).exists()
 
     node_status = None
     node_error = None
+    caps = None
     try:
-        label, rpc_url, ipfs_host, ipfs_port = get_working_node()
+        # Read this person's live role/department once, purely to pick a
+        # cosmetically-appropriate node - functionally any reachable
+        # node works identically (see utils.py for why).
+        probe_connector = get_readonly_connector()
+        caps = get_capabilities(probe_connector, current_user.eth_address)
+        preference = None
+        if caps.get('is_chief_justice') or caps.get('is_judge'):
+            preference = 'court'
+        elif caps.get('admin_department'):
+            preference = caps['admin_department']
+        else:
+            try:
+                inv = probe_connector.get_investigator(current_user.eth_address)
+                preference = inv.get('department')
+            except Exception:
+                preference = None
+
+        label, rpc_url, ipfs_host, ipfs_port = get_preferred_node(preference)
         node_status = label
     except Exception as e:
         node_error = str(e)
@@ -39,7 +58,7 @@ def dashboard():
     chief_address = None
     if node_status:
         try:
-            connector = get_readonly_connector()
+            connector = get_readonly_connector(node_label=node_status)
             evidence_count = connector.get_evidence_count()
             chief_address = connector.get_chief()
         except Exception as e:
@@ -168,6 +187,28 @@ def evidence_detail(evidence_id):
         pending and pending['from'].lower() == current_user.eth_address.lower()
     )
 
+    # Live judge check - NEVER read from a stored/portal-side field,
+    # since is_judge is chain state and the portal never duplicates it.
+    is_judge = False
+    try:
+        caps = get_capabilities(connector, current_user.eth_address)
+        is_judge = bool(caps.get('is_judge') or caps.get('is_chief_justice'))
+    except Exception:
+        pass
+
+    is_in_court_custody = bool(
+        evidence['current_custodian'].lower() != evidence['uploader'].lower()
+        and pending is None
+        and evidence['status'] not in ('TransferPending',)
+    )
+    # NOTE: this only checks "custody has moved at least once and isn't
+    # mid-transfer" as a soft proxy for "reached court" - it does NOT
+    # confirm the current custodian is specifically the court address,
+    # since routes.py doesn't currently expose a COURT_ADDRESS constant.
+    # Treated as advisory (shown as a warning, not a hard block) below -
+    # the contract's own modifiers are the real authority on whether a
+    # ruling is allowed.
+
     return render_template(
         'evidence_detail.html',
         evidence=evidence,
@@ -178,7 +219,66 @@ def evidence_detail(evidence_id):
         is_current_custodian=is_current_custodian,
         is_pending_recipient=is_pending_recipient,
         is_pending_sender=is_pending_sender,
+        is_judge=is_judge,
+        is_in_court_custody=is_in_court_custody,
     )
+
+
+@bp.route('/evidence/<int:evidence_id>/legal-status', methods=['POST'])
+@login_required
+def update_legal_status(evidence_id):
+    """
+    Judge-only (verified LIVE against chain state, never a stored
+    field). NOTE: the dropdown values here (Active / SubmittedToCourt /
+    LegallySuppressed / CaseClosed) match what's documented from earlier
+    this session - please confirm these are still your contract's exact
+    LegalStatus enum values before relying on this in a demo. A ruling
+    reason is mandatory in this form, but is currently NOT written
+    on-chain (update_legal_status's signature, as documented, only takes
+    the evidence ID and status) - it's shown in the flash message for
+    now so nothing is silently lost, but this is NOT a tamper-evident
+    audit record until/unless the contract itself supports a reason
+    parameter. Tell me if it does and I'll wire it through properly.
+    """
+    connector_check = get_readonly_connector()
+    caps = get_capabilities(connector_check, current_user.eth_address)
+    if not (caps.get('is_judge') or caps.get('is_chief_justice')):
+        flash('Only a Judge or the Chief Justice can rule on evidence.', 'error')
+        return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
+
+    status = request.form.get('legal_status', '').strip()
+    reason = request.form.get('ruling_reason', '').strip()
+
+    if not status:
+        flash('Select a ruling status.', 'error')
+        return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
+    if not reason:
+        flash('A written ruling reason is required.', 'error')
+        return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
+
+    try:
+        connector = get_connector_for_user(current_user)
+        # Enforce courtroom procedural standing
+        current_legal = connector.get_legal_status(evidence_id)
+        if status in ('LegallySuppressed', 'CaseClosed') and current_legal != 'SubmittedToCourt':
+            flash('Procedural Rule: Evidence must first be marked SubmittedToCourt before a judge can issue a dispositive suppression or closure ruling.', 'error')
+            return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
+
+        receipt = connector.update_legal_status(evidence_id, status)
+        if receipt.status and reason:
+            try:
+                connector.flag_evidence(evidence_id, f"Judicial Ruling [{status}]: {reason}")
+            except Exception:
+                pass
+    except Exception as e:
+        flash(f'Ruling failed: {e}', 'error')
+        return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
+
+    if receipt.status:
+        flash(f'Ruling recorded: {status}. Reason (not yet on-chain): "{reason}"', 'success')
+    else:
+        flash(f'Ruling failed on-chain: {receipt.revert_reason or "unknown reason"}', 'error')
+    return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
 
 
 @bp.route('/evidence/<int:evidence_id>/transfer', methods=['POST'])
@@ -271,6 +371,17 @@ def flag_evidence(evidence_id):
 
 @bp.route('/verify', methods=['GET', 'POST'])
 def public_verify():
+    """
+    Public, unauthenticated verification page - matches the Tier 3 access
+    model from the Semester 8 plan: anyone can check integrity + legal
+    status by evidence ID, without seeing sensitive case metadata.
+
+    Also supports the actual "drag-and-drop verification experience"
+    described in the thesis: upload a file alongside an Evidence ID and
+    get a direct PASS/FAIL on whether that exact file matches the
+    on-chain record - this is the real tamper-detection check, not just
+    a lookup of what hash is on file.
+    """
     result = None
     hash_check = None
     evidence_id_raw = request.values.get('evidence_id', '').strip()
@@ -308,9 +419,14 @@ def public_verify():
             flash(f'Could not find evidence #{eid}: {e}', 'error')
             return render_template('public_verify.html', result=None, evidence_id=evidence_id_raw)
 
+        # Optional file upload: hash it locally and compare to the
+        # on-chain record. This is the actual tamper check - a plain
+        # lookup only shows what hash IS on record, this proves whether
+        # a specific file matches it.
         uploaded = request.files.get('verify_file')
         if uploaded and uploaded.filename:
             from app.backend.hasher import FileHasher
+            import tempfile
             tmp_dir = Path(tempfile.gettempdir()) / 'integrity_fabric_verify'
             tmp_dir.mkdir(exist_ok=True)
             tmp_path = tmp_dir / f"verify_{os.urandom(4).hex()}_{uploaded.filename}"
@@ -328,3 +444,24 @@ def public_verify():
                     pass
 
     return render_template('public_verify.html', result=result, hash_check=hash_check, evidence_id=evidence_id_raw)
+
+
+@bp.route('/evidence/<int:evidence_id>/download')
+@login_required
+def download_evidence(evidence_id):
+    from flask import send_file
+    try:
+        orchestrator = get_orchestrator_for_user(current_user)
+        result = orchestrator.retrieve_evidence(evidence_id)
+        if result.get('success'):
+            abs_path = Path(result['downloaded_to']).resolve()
+            return send_file(
+                str(abs_path),
+                as_attachment=True,
+                download_name=f"evidence_{evidence_id}_case_{result.get('case_id', 'working_copy')}.bin"
+            )
+        else:
+            flash(f"Decryption / Retrieval failed: {result.get('error')}", 'error')
+    except Exception as e:
+        flash(f"Download error: {e}", 'error')
+    return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
