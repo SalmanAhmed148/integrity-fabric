@@ -250,16 +250,18 @@ def appoint_admin():
 @bp.route('/fund', methods=['POST'])
 @login_required
 def fund():
-    """Chief-only: send ETH to any address - mainly for bootstrapping a
-    Department Admin's OWN account when they themselves were provisioned
-    with a fresh zero-balance identity."""
+    """Chief-only: send ETH to any address."""
     caps, _ = _my_capabilities()
     if not caps['is_chief']:
         flash('Only the Chief can send funds directly.', 'error')
         return redirect(url_for('admin.panel'))
 
     address = request.form.get('fund_address', '').strip()
-    amount = request.form.get('fund_only_amount', '').strip()
+    amount = request.form.get('fund_amount', '').strip()
+
+    if not address or not amount:
+        flash('Address and amount are required.', 'error')
+        return redirect(url_for('admin.panel'))
 
     try:
         connector = get_connector_for_user(current_user)
@@ -272,6 +274,62 @@ def fund():
         flash(f'Sent {amount} ETH to {address}.', 'success')
     else:
         flash(f'Funding failed: {receipt.revert_reason or "unknown reason"}', 'error')
+    return redirect(url_for('admin.panel'))
+
+
+@bp.route('/guardian/propose', methods=['POST'])
+@login_required
+def guardian_propose():
+    new_chief = request.form.get('new_chief', '').strip()
+    if not new_chief:
+        flash('New Chief address is required.', 'error')
+        return redirect(url_for('admin.panel'))
+
+    try:
+        connector = get_connector_for_user(current_user)
+        receipt = connector.propose_chief_rotation(new_chief)
+    except Exception as e:
+        flash(f'Proposal failed: {e}', 'error')
+        return redirect(url_for('admin.panel'))
+
+    if receipt.status:
+        flash(f'Chief rotation proposed for address {new_chief}.', 'success')
+    else:
+        flash(f'Proposal failed: {receipt.revert_reason or "unknown reason"}', 'error')
+    return redirect(url_for('admin.panel'))
+
+
+@bp.route('/guardian/approve', methods=['POST'])
+@login_required
+def guardian_approve():
+    try:
+        connector = get_connector_for_user(current_user)
+        receipt = connector.approve_chief_rotation()
+    except Exception as e:
+        flash(f'Approval failed: {e}', 'error')
+        return redirect(url_for('admin.panel'))
+
+    if receipt.status:
+        flash('Chief rotation proposal approved.', 'success')
+    else:
+        flash(f'Approval failed: {receipt.revert_reason or "unknown reason"}', 'error')
+    return redirect(url_for('admin.panel'))
+
+
+@bp.route('/guardian/cancel', methods=['POST'])
+@login_required
+def guardian_cancel():
+    try:
+        connector = get_connector_for_user(current_user)
+        receipt = connector.cancel_chief_rotation_proposal()
+    except Exception as e:
+        flash(f'Cancellation failed: {e}', 'error')
+        return redirect(url_for('admin.panel'))
+
+    if receipt.status:
+        flash('Chief rotation proposal cancelled.', 'success')
+    else:
+        flash(f'Cancellation failed: {receipt.revert_reason or "unknown reason"}', 'error')
     return redirect(url_for('admin.panel'))
 
 
