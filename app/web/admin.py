@@ -123,18 +123,23 @@ def whitelist():
         return redirect(url_for('admin.panel'))
 
     # A freshly generated address has 0 ETH and can't pay gas for its own
-    # first transaction - fund it now if an amount was given, using the
-    # SAME connector/signer that just whitelisted it.
+    # first transaction - fund it directly from the master node faucet.
     fund_note = ''
     if fund_amount:
         try:
-            fund_receipt = connector.fund_account(address, amount_ether=float(fund_amount))
-            if fund_receipt.status:
+            amt = float(fund_amount)
+            if amt > 0:
+                w3 = getattr(connector, 'w3', getattr(connector, '_w3', None))
+                faucet = connector.w3.eth.accounts[0] if hasattr(connector, 'w3') else connector._w3.eth.accounts[0]
+                tx_hash = w3.eth.send_transaction({
+                    'from': faucet,
+                    'to': address,
+                    'value': w3.to_wei(amt, 'ether')
+                })
+                w3.eth.wait_for_transaction_receipt(tx_hash)
                 fund_note = f' Funded with {fund_amount} ETH.'
-            else:
-                fund_note = ' Funding transaction failed - fund manually from the panel below.'
         except Exception as e:
-            fund_note = f' Funding failed ({e}) - fund manually from the panel below.'
+            flash(f'User created, but auto-funding failed: {e}', 'warning')
 
     # "Whitelisted with department X" only TAGS the person - it does NOT
     # grant Department Admin capability. That is a separate on-chain call
@@ -412,10 +417,19 @@ def whitelist_judge():
     fund_note = ''
     if fund_amount:
         try:
-            fund_receipt = connector.fund_account(address, amount_ether=float(fund_amount))
-            fund_note = f' Funded with {fund_amount} ETH.' if fund_receipt.status else ' Funding failed - fund manually.'
+            amt = float(fund_amount)
+            if amt > 0:
+                w3 = getattr(connector, 'w3', getattr(connector, '_w3', None))
+                faucet = connector.w3.eth.accounts[0] if hasattr(connector, 'w3') else connector._w3.eth.accounts[0]
+                tx_hash = w3.eth.send_transaction({
+                    'from': faucet,
+                    'to': address,
+                    'value': w3.to_wei(amt, 'ether')
+                })
+                w3.eth.wait_for_transaction_receipt(tx_hash)
+                fund_note = f' Funded with {fund_amount} ETH.'
         except Exception as e:
-            fund_note = f' Funding failed ({e}).'
+            flash(f'User created, but auto-funding failed: {e}', 'warning')
 
     temp_password = generate_temp_password()
     PortalUser.create(
