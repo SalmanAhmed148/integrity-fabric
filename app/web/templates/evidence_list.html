@@ -31,7 +31,17 @@
         <div class="ev-case">{{ ev.case_id }}</div>
         <div class="ev-hash">{{ ev.file_hash[:24] }}&hellip;</div>
       </span>
-      <span class="chip {{ 'chip-pending' if ev.status == 'TransferPending' else 'chip-active' }}">{{ ev.status }}</span>
+      {% if ev.status == 'TransferPending' %}
+        <span class="badge badge-warning">TRANSFER PENDING</span>
+      {% elif (ev.legal_status|upper) in ['LEGALLYSUPPRESSED', 'SUPPRESSED'] %}
+        <span class="badge" style="background: #ef4444; color: #fff; font-size: 0.75rem;">LEGALLY SUPPRESSED</span>
+      {% elif (ev.legal_status|upper) in ['CASECLOSED', 'CLOSED'] %}
+        <span class="badge" style="background: #64748b; color: #fff; font-size: 0.75rem;">CASE CLOSED</span>
+      {% elif (ev.legal_status|upper) in ['SUBMITTEDTOCOURT', 'SUBMITTED'] %}
+        <span class="badge badge-info" style="font-size: 0.75rem;">SUBMITTED TO COURT</span>
+      {% else %}
+        <span class="badge badge-success" style="font-size: 0.75rem;">ACTIVE</span>
+      {% endif %}
     </a>
     {% endfor %}
   {% else %}

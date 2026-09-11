@@ -63,7 +63,17 @@
     <span class="eyebrow">Case {{ evidence.case_id }}</span>
     <h1>Evidence #{{ evidence.id }}</h1>
   </div>
-  <span class="chip {{ 'chip-pending' if evidence.status == 'TransferPending' else 'chip-active' }}">{{ evidence.status }}</span>
+  {% if evidence.status == 'TransferPending' %}
+    <span class="badge badge-warning">TRANSFER PENDING</span>
+  {% elif (legal_status|upper) in ['LEGALLYSUPPRESSED', 'SUPPRESSED'] %}
+    <span class="badge" style="background: #ef4444; color: #fff;">LEGALLY SUPPRESSED</span>
+  {% elif (legal_status|upper) in ['CASECLOSED', 'CLOSED'] %}
+    <span class="badge" style="background: #64748b; color: #fff;">CASE CLOSED</span>
+  {% elif (legal_status|upper) in ['SUBMITTEDTOCOURT', 'SUBMITTED'] %}
+    <span class="badge badge-info">SUBMITTED TO COURT</span>
+  {% else %}
+    <span class="badge badge-success">ACTIVE</span>
+  {% endif %}
 </div>
 
 <p style="margin-top:-0.75rem; margin-bottom:1.5rem;">
