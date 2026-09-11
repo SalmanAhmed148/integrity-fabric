@@ -3,85 +3,179 @@
 {% block content %}
 
 <style>
+@page {
+  size: A4 portrait;
+  margin: 15mm 12mm 15mm 12mm;
+}
+
 @media print {
-  /* Hide everything on the page by default */
-  body * {
-    visibility: hidden !important;
+  /* Hide screen-only elements */
+  .btn, button, .action-col, a[href*="evidence_detail"], header, nav, .site-header, .top-bar {
+    display: none !important;
   }
-  /* Only make the dossier and its children visible */
+
+  body {
+    font-family: 'Times New Roman', Times, serif;
+    color: #111827 !important;
+    background: #ffffff !important;
+    font-size: 10pt;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Make whole dossier printable cleanly */
   #printable-dossier, #printable-dossier * {
     visibility: visible !important;
   }
+
   #printable-dossier {
     position: absolute !important;
     left: 0 !important;
     top: 0 !important;
     width: 100% !important;
     background: #ffffff !important;
-    color: #000000 !important;
+    color: #111827 !important;
   }
-  .btn, button, a[href*="change-password"], .site-header, .top-bar {
-    display: none !important;
-  }
+
   .card {
     background: #ffffff !important;
-    border: 1px solid #cbd5e1 !important;
-    color: #000000 !important;
+    border: 1px solid #111827 !important;
+    color: #111827 !important;
     box-shadow: none !important;
     margin-bottom: 1rem !important;
+    padding: 0.8rem !important;
   }
-  .card-title, h1, strong, th, td {
-    color: #000000 !important;
+
+  .card-title, h1, h2, h3, strong, th, td {
+    color: #111827 !important;
   }
+
   .muted, .eyebrow {
-    color: #475569 !important;
+    color: #374151 !important;
   }
+
+  .stat-grid {
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    margin-bottom: 1.5rem !important;
+  }
+
+  .stat-grid .card {
+    flex: 1 !important;
+    margin-bottom: 0 !important;
+  }
+
+  .stat-val {
+    color: #111827 !important;
+  }
+
   table {
-    color: #000000 !important;
+    color: #111827 !important;
     width: 100% !important;
+    border-collapse: collapse !important;
   }
-  tr {
-    border-bottom: 1px solid #e2e8f0 !important;
+
+  th {
+    background-color: #f3f4f6 !important;
+    border-bottom: 2px solid #111827 !important;
+    color: #111827 !important;
   }
-  .status-pill {
-    border: 1px solid #94a3b8 !important;
-    color: #000000 !important;
+
+  td {
+    border-bottom: 1px solid #e5e7eb !important;
   }
+
+  .mono-hash {
+    font-family: 'Courier New', Courier, monospace !important;
+    font-size: 8.5pt !important;
+  }
+
+  .attestation-block {
+    display: block !important;
+    page-break-inside: avoid;
+  }
+}
+
+.official-masthead {
+  border-bottom: 3px double #111827;
+  padding-bottom: 0.75rem;
+  margin-bottom: 1.5rem;
+  text-align: center;
+}
+
+.official-masthead .agency-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #1e293b;
+}
+
+.official-masthead .dossier-subtitle {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin: 0.35rem 0;
+}
+
+.official-masthead .meta-bar {
+  font-size: 0.8rem;
+  color: #475569;
+  font-family: monospace;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.mono-hash {
+  font-family: monospace;
+  font-size: 0.8rem;
 }
 </style>
 
 <div id="printable-dossier">
 
-<div class="page-header" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 2rem;">
-  <div>
-    <span class="eyebrow">Forensic Case Dossier &amp; Chain-of-Custody Report</span>
-    <h1 style="margin-top: 0.25rem;">{% if case_id.startswith('CASE-') %}{{ case_id }}{% else %}Case {{ case_id }}{% endif %}</h1>
-    <p class="muted" style="font-size: 0.85rem; margin-top: 0.25rem;">
-      Generated on {{ gen_time }} &bull; Cryptographically Verified Blockchain Record
-    </p>
-  </div>
+<div style="display: flex; justify-content: flex-end; margin-bottom: 1rem;">
   <button onclick="window.print()" class="btn btn-outline" style="cursor: pointer;">
     🖨️ Print / Save PDF
   </button>
 </div>
 
+<!-- Official Masthead & Agency Seals -->
+<div class="official-masthead">
+  <div class="agency-title">STATE OF DIGITAL JURISPRUDENCE • DEPARTMENT OF FORENSIC RECONSTRUCTION</div>
+  <div class="dossier-subtitle">OFFICIAL CHAIN-OF-CUSTODY DOSSIER & INTEGRITY RECORD</div>
+  <div class="meta-bar">
+    CASE ID: {% if case_id.startswith('CASE-') %}{{ case_id }}{% else %}CASE-{{ case_id }}{% endif %}
+    &bull; GEN: {{ gen_time }} UTC
+    &bull; NET: ETH-FORENSIC-MAIN
+  </div>
+</div>
+
 <!-- Summary Stat Cards Grid -->
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
+<div class="stat-grid">
   <div class="card" style="margin-bottom: 0;">
     <div class="muted" style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.3rem;">Total Exhibits</div>
-    <div style="font-size: 1.8rem; font-weight: 700; color: #f8fafc;">{{ stats.total }}</div>
+    <div class="stat-val" style="font-size: 1.8rem; font-weight: 700; color: #f8fafc;">{{ stats.total }}</div>
   </div>
   <div class="card" style="margin-bottom: 0;">
     <div class="muted" style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.3rem;">Court Admitted</div>
-    <div style="font-size: 1.8rem; font-weight: 700; color: #38bdf8;">{{ stats.submitted }}</div>
+    <div class="stat-val" style="font-size: 1.8rem; font-weight: 700; color: #38bdf8;">{{ stats.submitted }}</div>
   </div>
   <div class="card" style="margin-bottom: 0;">
     <div class="muted" style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.3rem;">Suppressed</div>
-    <div style="font-size: 1.8rem; font-weight: 700; color: #f87171;">{{ stats.suppressed }}</div>
+    <div class="stat-val" style="font-size: 1.8rem; font-weight: 700; color: #f87171;">{{ stats.suppressed }}</div>
   </div>
   <div class="card" style="margin-bottom: 0;">
     <div class="muted" style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.3rem;">Active / Closed</div>
-    <div style="font-size: 1.8rem; font-weight: 700; color: #4ade80;">
+    <div class="stat-val" style="font-size: 1.8rem; font-weight: 700; color: #4ade80;">
       {{ stats.active }} <span style="font-size: 1rem; color: #94a3b8;">/ {{ stats.closed }}</span>
     </div>
   </div>
@@ -100,16 +194,16 @@
             <th style="padding: 0.6rem 0.8rem;">IPFS CID</th>
             <th style="padding: 0.6rem 0.8rem;">Current Custodian</th>
             <th style="padding: 0.6rem 0.8rem;">Legal Standing</th>
-            <th style="padding: 0.6rem 0.8rem;">Action</th>
+            <th class="action-col" style="padding: 0.6rem 0.8rem;">Action</th>
           </tr>
         </thead>
         <tbody>
           {% for ev in items %}
           <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
             <td style="padding: 0.65rem 0.8rem; font-weight: 600;">#{{ ev.id }}</td>
-            <td style="padding: 0.65rem 0.8rem; font-family: monospace; font-size: 0.8rem; color: #cbd5e1;">{{ ev.file_hash[:16] }}&hellip;</td>
-            <td style="padding: 0.65rem 0.8rem; font-family: monospace; font-size: 0.8rem; color: #94a3b8;">{{ ev.ipfs_cid[:16] }}&hellip;</td>
-            <td style="padding: 0.65rem 0.8rem; font-family: monospace; font-size: 0.8rem;">{{ ev.current_custodian[:8] }}&hellip;{{ ev.current_custodian[-6:] }}</td>
+            <td class="mono-hash" style="padding: 0.65rem 0.8rem; color: #cbd5e1;">{{ ev.file_hash[:16] }}&hellip;</td>
+            <td class="mono-hash" style="padding: 0.65rem 0.8rem; color: #94a3b8;">{{ ev.ipfs_cid[:16] }}&hellip;</td>
+            <td class="mono-hash" style="padding: 0.65rem 0.8rem;">{{ ev.current_custodian[:8] }}&hellip;{{ ev.current_custodian[-6:] }}</td>
             <td style="padding: 0.65rem 0.8rem;">
               {% if ev.status == 'TransferPending' %}
                 <span style="background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">TRANSFER PENDING</span>
@@ -123,7 +217,7 @@
                 <span style="background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">ACTIVE</span>
               {% endif %}
             </td>
-            <td style="padding: 0.65rem 0.8rem;">
+            <td class="action-col" style="padding: 0.65rem 0.8rem;">
               <a href="{{ url_for('portal.evidence_detail', evidence_id=ev.id) }}" style="color: #38bdf8; text-decoration: none; font-weight: 500;">View Exhibit &rarr;</a>
             </td>
           </tr>
@@ -153,6 +247,32 @@
   {% else %}
     <p class="muted">No custody events or judicial records logged for this case yet.</p>
   {% endif %}
+</div>
+
+<!-- Formal Forensic Attestation Block -->
+<div class="card attestation-block" style="margin-top: 2rem;">
+  <div class="card-title" style="text-transform: uppercase; font-size: 0.9rem; letter-spacing: 0.05em;">Formal Forensic Certification & Attestation</div>
+  <p style="font-size: 0.82rem; line-height: 1.45; margin-bottom: 1.5rem;">
+    I hereby certify under penalty of perjury that the digital exhibits cataloged herein were ingested, cryptographically sealed, and transferred via immutable consensus under ISO/IEC 27037 forensic standards. The hash values recorded reflect zero unauthorized bit-level modification.
+  </p>
+
+  <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; margin-top: 2rem;">
+    <div>
+      <div style="border-bottom: 1px solid #94a3b8; min-height: 2.5rem; margin-bottom: 0.4rem;"></div>
+      <div style="font-weight: 600; font-size: 0.8rem;">Forensic Ingestion Officer</div>
+      <div class="muted" style="font-size: 0.72rem;">Signature &amp; Date</div>
+    </div>
+    <div>
+      <div style="border-bottom: 1px solid #94a3b8; min-height: 2.5rem; margin-bottom: 0.4rem;"></div>
+      <div style="font-weight: 600; font-size: 0.8rem;">Court Evidence Registrar</div>
+      <div class="muted" style="font-size: 0.72rem;">Intake Docket &amp; Official Seal</div>
+    </div>
+    <div>
+      <div style="border-bottom: 1px solid #94a3b8; min-height: 2.5rem; margin-bottom: 0.4rem;"></div>
+      <div style="font-weight: 600; font-size: 0.8rem;">Presiding Adjudication Judge</div>
+      <div class="muted" style="font-size: 0.72rem;">Official Judicial Sign-off</div>
+    </div>
+  </div>
 </div>
 
 </div>
