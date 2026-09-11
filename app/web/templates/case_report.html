@@ -2,10 +2,23 @@
 {% block title %}Case Dossier: {{ case_id }} — Integrity Fabric{% endblock %}
 {% block content %}
 
+<style>
+@media print {
+  header, nav, .btn, button, .site-header { display: none !important; }
+  body { background: #ffffff !important; color: #000000 !important; }
+  .card { background: #ffffff !important; border: 1px solid #cbd5e1 !important; color: #000000 !important; box-shadow: none !important; margin-bottom: 1rem !important; }
+  .card-title, h1, strong { color: #000000 !important; }
+  .muted, .eyebrow { color: #475569 !important; }
+  table { color: #000000 !important; }
+  tr { border-bottom: 1px solid #e2e8f0 !important; }
+  .status-pill { border: 1px solid #94a3b8 !important; color: #000000 !important; }
+}
+</style>
+
 <div class="page-header" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 2rem;">
   <div>
     <span class="eyebrow">Forensic Case Dossier &amp; Chain-of-Custody Report</span>
-    <h1 style="margin-top: 0.25rem;">Case {{ case_id }}</h1>
+    <h1 style="margin-top: 0.25rem;">{% if case_id.startswith('CASE-') %}{{ case_id }}{% else %}Case {{ case_id }}{% endif %}</h1>
     <p class="muted" style="font-size: 0.85rem; margin-top: 0.25rem;">
       Generated on {{ gen_time }} &bull; Cryptographically Verified Blockchain Record
     </p>

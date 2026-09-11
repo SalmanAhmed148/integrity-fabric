@@ -252,7 +252,6 @@ def update_legal_status(evidence_id):
     connector_check = get_readonly_connector()
     caps = get_capabilities(connector_check, current_user.eth_address)
     is_registrar = getattr(current_user, 'role_label', '') in ('Court Registrar', 'Registrar')
-    is_registrar = getattr(current_user, 'role_label', '') in ('Court Registrar', 'Registrar')
     is_judge = (caps.get('is_judge') or caps.get('is_chief_justice')) and not is_registrar
 
     if not (is_judge or is_registrar or caps.get('is_chief')):
@@ -583,10 +582,11 @@ def download_evidence(evidence_id):
         result = orchestrator.retrieve_evidence(evidence_id, output_dir=str(retrieved_dir))
         if result.get('success'):
             abs_file = Path(result['downloaded_to']).resolve()
+            filename = result.get('filename') or f"evidence_{evidence_id}_case_{result.get('case_id', 'working_copy')}.bin"
             return send_file(
                 str(abs_file),
                 as_attachment=True,
-                download_name=f"evidence_{evidence_id}_case_{result.get('case_id', 'working_copy')}.bin"
+                download_name=filename
             )
         else:
             flash(f"Decryption / Retrieval failed: {result.get('error')}", 'error')

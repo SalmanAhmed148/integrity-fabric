@@ -43,6 +43,13 @@
         <dt>Legal Status</dt><dd><span class="chip chip-neutral">{{ legal_status }}</span></dd>
       {% endif %}
     </dl>
+    {% if is_current_custodian or (evidence.uploader|lower == current_user.eth_address|lower) or (caps and caps.is_chief) %}
+    <div style="margin-top: 1.25rem;">
+      <a href="{{ url_for('portal.download_evidence', evidence_id=evidence.id) }}" class="btn btn-outline" style="display: inline-block; padding: 0.5rem 1rem;">
+        ⬇ Download Forensic Working Copy (Decrypted)
+      </a>
+    </div>
+    {% endif %}
   </div>
 
   <div class="card">
