@@ -582,7 +582,33 @@ def download_evidence(evidence_id):
         result = orchestrator.retrieve_evidence(evidence_id, output_dir=str(retrieved_dir))
         if result.get('success'):
             abs_file = Path(result['downloaded_to']).resolve()
-            filename = result.get('filename') or f"evidence_{evidence_id}_case_{result.get('case_id', 'working_copy')}.bin"
+            
+            with open(abs_file, 'rb') as f:
+                header_32 = f.read(32)
+
+            if header_32.startswith(b'%PDF'):
+                ext = '.pdf'
+            elif header_32.startswith(b'\x89PNG'):
+                ext = '.png'
+            elif header_32.startswith(b'\xff\xd8\xff'):
+                ext = '.jpg'
+            elif header_32.startswith(b'PK\x03\x04'):
+                ext = '.zip'
+            elif header_32.startswith(b'\xd4\xc3\xb2\xa1') or header_32.startswith(b'\n\r\r\n'):
+                ext = '.pcap'
+            else:
+                try:
+                    with open(abs_file, 'rb') as f:
+                        buf = f.read(512)
+                    text = buf.decode('utf-8')
+                    if text.isprintable() or '\n' in text or '\r' in text or '\t' in text:
+                        ext = '.txt'
+                    else:
+                        ext = '.bin'
+                except Exception:
+                    ext = '.bin'
+
+            filename = f"evidence_{evidence_id}_case_{result.get('case_id', 'exhibit')}{ext}"
             return send_file(
                 str(abs_file),
                 as_attachment=True,

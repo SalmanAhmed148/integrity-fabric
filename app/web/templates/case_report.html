@@ -4,16 +4,53 @@
 
 <style>
 @media print {
-  header, nav, .btn, button, .site-header { display: none !important; }
-  body { background: #ffffff !important; color: #000000 !important; }
-  .card { background: #ffffff !important; border: 1px solid #cbd5e1 !important; color: #000000 !important; box-shadow: none !important; margin-bottom: 1rem !important; }
-  .card-title, h1, strong { color: #000000 !important; }
-  .muted, .eyebrow { color: #475569 !important; }
-  table { color: #000000 !important; }
-  tr { border-bottom: 1px solid #e2e8f0 !important; }
-  .status-pill { border: 1px solid #94a3b8 !important; color: #000000 !important; }
+  /* Hide everything on the page by default */
+  body * {
+    visibility: hidden !important;
+  }
+  /* Only make the dossier and its children visible */
+  #printable-dossier, #printable-dossier * {
+    visibility: visible !important;
+  }
+  #printable-dossier {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .btn, button, a[href*="change-password"], .site-header, .top-bar {
+    display: none !important;
+  }
+  .card {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    margin-bottom: 1rem !important;
+  }
+  .card-title, h1, strong, th, td {
+    color: #000000 !important;
+  }
+  .muted, .eyebrow {
+    color: #475569 !important;
+  }
+  table {
+    color: #000000 !important;
+    width: 100% !important;
+  }
+  tr {
+    border-bottom: 1px solid #e2e8f0 !important;
+  }
+  .status-pill {
+    border: 1px solid #94a3b8 !important;
+    color: #000000 !important;
+  }
 }
 </style>
+
+<div id="printable-dossier">
 
 <div class="page-header" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 2rem;">
   <div>
@@ -116,6 +153,8 @@
   {% else %}
     <p class="muted">No custody events or judicial records logged for this case yet.</p>
   {% endif %}
+</div>
+
 </div>
 
 {% endblock %}
