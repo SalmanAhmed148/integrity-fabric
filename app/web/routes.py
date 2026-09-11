@@ -267,33 +267,6 @@ def update_legal_status(evidence_id):
 
     status = request.form.get('legal_status', '').strip()
     reason = request.form.get('ruling_reason', '').strip()
-    if not status:
-        flash('Select a ruling status.', 'error')
-        return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
-    if not reason:
-        flash('A written ruling reason is required.', 'error')
-        return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
-
-    try:
-        connector = get_connector_for_user(current_user)
-        receipt = connector.update_legal_status(evidence_id, status)
-        if receipt.status and reason:
-            try:
-                connector.flag_evidence(evidence_id, f"Judicial Ruling [{status}]: {reason}")
-            except Exception:
-                pass
-    except Exception as e:
-        flash(f'Ruling failed: {e}', 'error')
-        return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
-
-    if receipt.status:
-        flash(f'Judicial ruling recorded on-chain: {status}', 'success')
-    else:
-        flash(f'Ruling failed on-chain: {receipt.revert_reason or "unknown reason"}', 'error')
-    return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
-
-    status = request.form.get('legal_status', '').strip()
-    reason = request.form.get('ruling_reason', '').strip()
 
     if not status:
         flash('Select a ruling status.', 'error')
@@ -491,6 +464,100 @@ def public_verify():
     return render_template('public_verify.html', result=result, hash_check=hash_check, evidence_id=evidence_id_raw)
 
 
+@bp.route('/case/<path:case_id>')
+@login_required
+def case_report(case_id):
+    from datetime import datetime
+    connector = get_readonly_connector()
+    
+    try:
+        if hasattr(connector, 'get_evidence_ids_by_case'):
+            eids = connector.get_evidence_ids_by_case(case_id)
+        elif hasattr(connector, 'get_case_evidence'):
+            eids = connector.get_case_evidence(case_id)
+        else:
+            total = connector.get_evidence_count()
+            eids = []
+            for eid in range(1, total + 1):
+                try:
+                    ev = connector.get_evidence(eid)
+                    if ev.get('case_id') == case_id:
+                        eids.append(eid)
+                except Exception:
+                    continue
+
+        items = []
+        master_timeline = []
+        stats = {'total': 0, 'submitted': 0, 'suppressed': 0, 'closed': 0, 'active': 0}
+
+        for eid in eids:
+            try:
+                ev = connector.get_evidence(eid)
+                try:
+                    ev['legal_status'] = connector.get_legal_status(eid)
+                except Exception:
+                    ev['legal_status'] = 'Active'
+
+                items.append(ev)
+                stats['total'] += 1
+
+                ls = (ev.get('legal_status') or '').upper()
+                if 'SUBMITTED' in ls:
+                    stats['submitted'] += 1
+                elif 'SUPPRESSED' in ls:
+                    stats['suppressed'] += 1
+                elif 'CLOSED' in ls:
+                    stats['closed'] += 1
+                else:
+                    stats['active'] += 1
+
+                try:
+                    history = connector.get_custody_history(eid)
+                    for h in history:
+                        master_timeline.append({
+                            'evidence_id': eid,
+                            'timestamp': h.get('timestamp'),
+                            'type': 'Transfer',
+                            'from': h.get('from'),
+                            'to': h.get('to'),
+                            'description': f"Custody transferred from {h.get('from')} to {h.get('to')}. Reason: {h.get('reason')}"
+                        })
+                except Exception:
+                    pass
+
+                try:
+                    flags = connector.get_flags(eid)
+                    for f in flags:
+                        master_timeline.append({
+                            'evidence_id': eid,
+                            'timestamp': f.get('timestamp'),
+                            'type': 'Flag / Ruling',
+                            'from': f.get('flagged_by'),
+                            'to': '-',
+                            'description': f"Flag / Judicial Record by {f.get('flagged_by')}: {f.get('reason')}"
+                        })
+                except Exception:
+                    pass
+
+            except Exception:
+                continue
+
+        master_timeline.sort(key=lambda x: str(x.get('timestamp', '')), reverse=True)
+        gen_time = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
+
+        return render_template(
+            'case_report.html',
+            case_id=case_id,
+            items=items,
+            stats=stats,
+            master_timeline=master_timeline,
+            gen_time=gen_time
+        )
+    except Exception as e:
+        flash(f"Error loading case report for {case_id}: {e}", 'error')
+        return redirect(url_for('portal.evidence_list'))
+
+
 @bp.route('/evidence/<int:evidence_id>/download')
 @login_required
 def download_evidence(evidence_id):
@@ -506,26 +573,6 @@ def download_evidence(evidence_id):
     if not (is_custodian or is_uploader or is_chief):
         flash('Access Denied: You must be the current custodian or original uploader to download this working copy.', 'error')
         return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
-
-    try:
-        repo_root = Path(__file__).resolve().parent.parent.parent
-        retrieved_dir = (repo_root / 'retrieved').resolve()
-        retrieved_dir.mkdir(parents=True, exist_ok=True)
-
-        orchestrator = get_orchestrator_for_user(current_user)
-        result = orchestrator.retrieve_evidence(evidence_id, output_dir=str(retrieved_dir))
-        if result.get('success'):
-            abs_file = Path(result['downloaded_to']).resolve()
-            return send_file(
-                str(abs_file),
-                as_attachment=True,
-                download_name=f"evidence_{evidence_id}_case_{result.get('case_id', 'working_copy')}.bin"
-            )
-        else:
-            flash(f"Decryption / Retrieval failed: {result.get('error')}", 'error')
-    except Exception as e:
-        flash(f"Download error: {e}", 'error')
-    return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
 
     try:
         repo_root = Path(__file__).resolve().parent.parent.parent

@@ -25,24 +25,30 @@
     <p class="muted">{{ error }}</p>
   {% elif items %}
     {% for ev in items %}
-    <a class="evidence-row" href="{{ url_for('portal.evidence_detail', evidence_id=ev.id) }}">
-      <span class="ev-id">#{{ ev.id }}</span>
-      <span class="ev-meta">
-        <div class="ev-case">{{ ev.case_id }}</div>
-        <div class="ev-hash">{{ ev.file_hash[:24] }}&hellip;</div>
-      </span>
-      {% if ev.status == 'TransferPending' %}
-        <span class="badge badge-warning">TRANSFER PENDING</span>
-      {% elif (ev.legal_status|upper) in ['LEGALLYSUPPRESSED', 'SUPPRESSED'] %}
-        <span class="badge" style="background: #ef4444; color: #fff; font-size: 0.75rem;">LEGALLY SUPPRESSED</span>
-      {% elif (ev.legal_status|upper) in ['CASECLOSED', 'CLOSED'] %}
-        <span class="badge" style="background: #64748b; color: #fff; font-size: 0.75rem;">CASE CLOSED</span>
-      {% elif (ev.legal_status|upper) in ['SUBMITTEDTOCOURT', 'SUBMITTED'] %}
-        <span class="badge badge-info" style="font-size: 0.75rem;">SUBMITTED TO COURT</span>
-      {% else %}
-        <span class="badge badge-success" style="font-size: 0.75rem;">ACTIVE</span>
-      {% endif %}
-    </a>
+    <div class="evidence-row" style="display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 0; border-bottom: 1px solid var(--rule, #334155);">
+      <div style="display: flex; align-items: center; gap: 1rem;">
+        <a class="ev-id" href="{{ url_for('portal.evidence_detail', evidence_id=ev.id) }}" style="font-weight: 600; text-decoration: none; color: inherit;">#{{ ev.id }}</a>
+        <span class="ev-meta">
+          <div class="ev-case">
+            <a href="{{ url_for('portal.case_report', case_id=ev.case_id) }}" style="color: #38bdf8; text-decoration: underline;">{{ ev.case_id }}</a>
+          </div>
+          <div class="ev-hash" style="font-family: var(--font-mono, monospace); font-size: 0.8rem; color: #94a3b8;">{{ ev.file_hash[:24] }}&hellip;</div>
+        </span>
+      </div>
+      <div>
+        {% if ev.status == 'TransferPending' %}
+          <span style="background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">TRANSFER PENDING</span>
+        {% elif (ev.legal_status|upper) in ['LEGALLYSUPPRESSED', 'SUPPRESSED'] %}
+          <span style="background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">LEGALLY SUPPRESSED</span>
+        {% elif (ev.legal_status|upper) in ['CASECLOSED', 'CLOSED'] %}
+          <span style="background: rgba(148, 163, 184, 0.15); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">CASE CLOSED</span>
+        {% elif (ev.legal_status|upper) in ['SUBMITTEDTOCOURT', 'SUBMITTED'] %}
+          <span style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">SUBMITTED TO COURT</span>
+        {% else %}
+          <span style="background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">ACTIVE</span>
+        {% endif %}
+      </div>
+    </div>
     {% endfor %}
   {% else %}
     <div class="empty-state">
