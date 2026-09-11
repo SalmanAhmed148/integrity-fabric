@@ -136,9 +136,29 @@ def evidence_list():
             start = max(1, total - MAX_EVIDENCE_LIST + 1)
             ids = list(range(start, total + 1))
 
+        caps = get_capabilities(connector, current_user.eth_address)
+        is_registrar = getattr(current_user, 'role_label', '') in ('Court Registrar', 'Registrar')
+        is_privileged = caps.get('is_chief') or caps.get('is_judge') or caps.get('is_chief_justice') or caps.get('admin_department') or is_registrar
+
         for eid in sorted(ids, reverse=True):
             try:
-                items.append(connector.get_evidence(eid))
+                ev = connector.get_evidence(eid)
+                try:
+                    ev['legal_status'] = connector.get_legal_status(eid)
+                except Exception:
+                    ev['legal_status'] = 'Active' 
+                if is_privileged:
+                    items.append(ev)
+                elif ev['uploader'].lower() == current_user.eth_address.lower() or ev['current_custodian'].lower() == current_user.eth_address.lower():
+                    items.append(ev)
+                else:
+                    # Also show if there is an incoming custody transfer waiting for current user
+                    try:
+                        pt = connector.get_pending_transfer(eid)
+                        if pt and pt.get('to', '').lower() == current_user.eth_address.lower():
+                            items.append(ev)
+                    except Exception:
+                        pass
             except Exception:
                 continue
     except Exception as e:
@@ -220,31 +240,57 @@ def evidence_detail(evidence_id):
         is_pending_recipient=is_pending_recipient,
         is_pending_sender=is_pending_sender,
         is_judge=is_judge,
+        is_registrar=getattr(current_user, 'role_label', '') in ('Court Registrar', 'Registrar'),
         is_in_court_custody=is_in_court_custody,
+        caps=caps,
     )
 
 
 @bp.route('/evidence/<int:evidence_id>/legal-status', methods=['POST'])
 @login_required
 def update_legal_status(evidence_id):
-    """
-    Judge-only (verified LIVE against chain state, never a stored
-    field). NOTE: the dropdown values here (Active / SubmittedToCourt /
-    LegallySuppressed / CaseClosed) match what's documented from earlier
-    this session - please confirm these are still your contract's exact
-    LegalStatus enum values before relying on this in a demo. A ruling
-    reason is mandatory in this form, but is currently NOT written
-    on-chain (update_legal_status's signature, as documented, only takes
-    the evidence ID and status) - it's shown in the flash message for
-    now so nothing is silently lost, but this is NOT a tamper-evident
-    audit record until/unless the contract itself supports a reason
-    parameter. Tell me if it does and I'll wire it through properly.
-    """
     connector_check = get_readonly_connector()
     caps = get_capabilities(connector_check, current_user.eth_address)
-    if not (caps.get('is_judge') or caps.get('is_chief_justice')):
-        flash('Only a Judge or the Chief Justice can rule on evidence.', 'error')
+    is_registrar = getattr(current_user, 'role_label', '') in ('Court Registrar', 'Registrar')
+    is_registrar = getattr(current_user, 'role_label', '') in ('Court Registrar', 'Registrar')
+    is_judge = (caps.get('is_judge') or caps.get('is_chief_justice')) and not is_registrar
+
+    if not (is_judge or is_registrar or caps.get('is_chief')):
+        flash('Only a Judge, Court Registrar, or Chief can update legal standing.', 'error')
         return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
+
+    evidence = connector_check.get_evidence(evidence_id)
+    is_custodian = evidence['current_custodian'].lower() == current_user.eth_address.lower()
+    if not (is_custodian or caps.get('is_chief')):
+        flash('Procedural Rejection: The court does not have custody of this evidence. Custody must be transferred to the judge before entering a ruling.', 'error')
+        return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
+
+    status = request.form.get('legal_status', '').strip()
+    reason = request.form.get('ruling_reason', '').strip()
+    if not status:
+        flash('Select a ruling status.', 'error')
+        return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
+    if not reason:
+        flash('A written ruling reason is required.', 'error')
+        return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
+
+    try:
+        connector = get_connector_for_user(current_user)
+        receipt = connector.update_legal_status(evidence_id, status)
+        if receipt.status and reason:
+            try:
+                connector.flag_evidence(evidence_id, f"Judicial Ruling [{status}]: {reason}")
+            except Exception:
+                pass
+    except Exception as e:
+        flash(f'Ruling failed: {e}', 'error')
+        return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
+
+    if receipt.status:
+        flash(f'Judicial ruling recorded on-chain: {status}', 'success')
+    else:
+        flash(f'Ruling failed on-chain: {receipt.revert_reason or "unknown reason"}', 'error')
+    return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
 
     status = request.form.get('legal_status', '').strip()
     reason = request.form.get('ruling_reason', '').strip()
@@ -256,14 +302,13 @@ def update_legal_status(evidence_id):
         flash('A written ruling reason is required.', 'error')
         return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
 
+    current_legal = connector_check.get_legal_status(evidence_id)
+    if status in ('LegallySuppressed', 'CaseClosed') and current_legal not in ('SubmittedToCourt', 'LegallySuppressed'):
+        flash('Procedural Rule: Evidence must first be marked SubmittedToCourt before a judge can issue a dispositive suppression or closure ruling.', 'error')
+        return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
+
     try:
         connector = get_connector_for_user(current_user)
-        # Enforce courtroom procedural standing
-        current_legal = connector.get_legal_status(evidence_id)
-        if status in ('LegallySuppressed', 'CaseClosed') and current_legal != 'SubmittedToCourt':
-            flash('Procedural Rule: Evidence must first be marked SubmittedToCourt before a judge can issue a dispositive suppression or closure ruling.', 'error')
-            return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
-
         receipt = connector.update_legal_status(evidence_id, status)
         if receipt.status and reason:
             try:
@@ -450,13 +495,49 @@ def public_verify():
 @login_required
 def download_evidence(evidence_id):
     from flask import send_file
+    connector = get_readonly_connector()
+    ev = connector.get_evidence(evidence_id)
+    caps = get_capabilities(connector, current_user.eth_address)
+
+    is_custodian = ev['current_custodian'].lower() == current_user.eth_address.lower()
+    is_uploader = ev['uploader'].lower() == current_user.eth_address.lower()
+    is_chief = caps.get('is_chief')
+
+    if not (is_custodian or is_uploader or is_chief):
+        flash('Access Denied: You must be the current custodian or original uploader to download this working copy.', 'error')
+        return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
+
     try:
+        repo_root = Path(__file__).resolve().parent.parent.parent
+        retrieved_dir = (repo_root / 'retrieved').resolve()
+        retrieved_dir.mkdir(parents=True, exist_ok=True)
+
         orchestrator = get_orchestrator_for_user(current_user)
-        result = orchestrator.retrieve_evidence(evidence_id)
+        result = orchestrator.retrieve_evidence(evidence_id, output_dir=str(retrieved_dir))
         if result.get('success'):
-            abs_path = Path(result['downloaded_to']).resolve()
+            abs_file = Path(result['downloaded_to']).resolve()
             return send_file(
-                str(abs_path),
+                str(abs_file),
+                as_attachment=True,
+                download_name=f"evidence_{evidence_id}_case_{result.get('case_id', 'working_copy')}.bin"
+            )
+        else:
+            flash(f"Decryption / Retrieval failed: {result.get('error')}", 'error')
+    except Exception as e:
+        flash(f"Download error: {e}", 'error')
+    return redirect(url_for('portal.evidence_detail', evidence_id=evidence_id))
+
+    try:
+        repo_root = Path(__file__).resolve().parent.parent.parent
+        retrieved_dir = (repo_root / 'retrieved').resolve()
+        retrieved_dir.mkdir(parents=True, exist_ok=True)
+
+        orchestrator = get_orchestrator_for_user(current_user)
+        result = orchestrator.retrieve_evidence(evidence_id, output_dir=str(retrieved_dir))
+        if result.get('success'):
+            abs_file = Path(result['downloaded_to']).resolve()
+            return send_file(
+                str(abs_file),
                 as_attachment=True,
                 download_name=f"evidence_{evidence_id}_case_{result.get('case_id', 'working_copy')}.bin"
             )
