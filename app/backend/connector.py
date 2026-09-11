@@ -619,7 +619,12 @@ class BlockchainConnector:
             'is_active': proposed_chief != '0x0000000000000000000000000000000000000000'
         }
 
-    def flag_evidence(self, evidence_id: int, reason: str, gas_limit: int = 200000) -> TransactionReceipt:
+    def flag_evidence(self, evidence_id: int, reason: str, gas_limit: int = 500000) -> TransactionReceipt:
+        try:
+            est = self._contract.functions.flagEvidence(evidence_id, reason).estimate_gas({'from': self._account.address})
+            gas_limit = max(int(est * 1.35), gas_limit)
+        except Exception:
+            pass
         return self._build_and_send(
             self._contract.functions.flagEvidence(evidence_id, reason),
             gas_limit
