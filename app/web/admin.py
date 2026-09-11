@@ -122,6 +122,12 @@ def whitelist():
         flash(f'Whitelist failed on-chain: {receipt.revert_reason or "unknown reason"}', 'error')
         return redirect(url_for('admin.panel'))
 
+    if role in ('Court Registrar', 'Registrar'):
+        try:
+            connector.whitelist_judge(address, 'Court Registrar Office')
+        except Exception:
+            pass
+
     # A freshly generated address has 0 ETH and can't pay gas for its own
     # first transaction - fund it directly from the master node faucet.
     fund_note = ''
