@@ -23,7 +23,12 @@
       <a href="{{ url_for('portal.dashboard') }}" class="{{ 'active' if request.endpoint == 'portal.dashboard' }}">Dashboard</a>
       <a href="{{ url_for('portal.submit_evidence') }}" class="{{ 'active' if request.endpoint == 'portal.submit_evidence' }}">Submit Evidence</a>
       <a href="{{ url_for('portal.evidence_list') }}" class="{{ 'active' if request.endpoint in ['portal.evidence_list', 'portal.evidence_detail'] }}">Evidence</a>
-      <a href="{{ url_for('admin.panel') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('admin.') }}">Admin Panel</a>
+      {% if nav_caps.is_chief or nav_caps.admin_department or nav_caps.is_guardian or nav_caps.is_chief_justice %}
+      <a href="{{ url_for('admin.panel') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('admin.') }}">
+        Admin Panel
+        {% if proposal_status and proposal_status.is_active %}<span class="chip chip-danger" style="margin-left:0.35rem; vertical-align:middle;">!</span>{% endif %}
+      </a>
+      {% endif %}
       <a href="{{ url_for('portal.public_verify') }}" target="_blank">Public Verification ↗</a>
       <div class="user-chip">
         <span>
@@ -39,6 +44,15 @@
   <div style="background:#1b2138; text-align:right; padding:0.25rem 1.5rem;">
     <a href="{{ url_for('auth.change_password') }}" style="color:#a7adbb; font-size:0.76rem; text-decoration:none;">Change password</a>
   </div>
+
+  {% if proposal_status and proposal_status.is_active and request.endpoint != 'admin.panel' %}
+  <div style="background:#7c2a26; color:#fff; text-align:center; padding:0.65rem 1.5rem; font-size:0.85rem; font-weight:600;">
+    ⚠ ACTIVE GOVERNANCE MOTION: A Chief rotation has been proposed to
+    <span class="mono" style="font-weight:400;">{{ proposal_status.proposed_chief }}</span>
+    ({{ proposal_status.approvals }}/{{ proposal_status.threshold }} approvals).
+    <a href="{{ url_for('admin.panel') }}" style="color:#fff; text-decoration:underline; font-weight:700;">Review now →</a>
+  </div>
+  {% endif %}
   {% endif %}
 
   <div class="container">

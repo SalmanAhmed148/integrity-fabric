@@ -1207,6 +1207,46 @@ def cmd_flag_evidence(args):
         return 1
 
 
+def cmd_submit_analysis_report(args):
+    """Submit a Forensic Lab analysis report linked to evidence (no custody change)."""
+    print_header("SUBMITTING ANALYSIS REPORT")
+
+    contract_address = args.contract or CONTRACT_ADDRESS
+    if not contract_address:
+        print_error("Contract address required")
+        return 1
+
+    connector = BlockchainConnector(provider_url=args.blockchain or BLOCKCHAIN_URL)
+    connector.connect()
+
+    try:
+        sign_with_key_or_keystore(connector, args.private_key)
+    except Exception as e:
+        print_error(f"Failed to set up signing account: {e}")
+        return 1
+
+    connector.load_contract(contract_address)
+
+    try:
+        print_info("Evidence ID", str(args.id))
+        print_info("Report CID", args.report_cid)
+        print_info("Findings", args.findings)
+        print("  NOTE: this does not transfer custody, change the hash, CID, or legal status -")
+        print("  it only links a lab analysis report to this evidence item.")
+
+        receipt = connector.submit_analysis_report(args.id, args.report_cid, args.findings)
+        if receipt.status:
+            print_success("Analysis report submitted.")
+            print_info("Transaction", receipt.transaction_hash[:40] + "...")
+        else:
+            print_error(f"Transaction failed: {receipt.revert_reason or 'unknown reason'}")
+        return 0 if receipt.status else 1
+    except Exception as e:
+        print_error(f"Submission failed: {e}")
+        print_error("Common cause: signer's department is not ForensicLab.")
+        return 1
+
+
 def cmd_fund(args):
     """Send ETH to an account so it can pay gas for its own transactions."""
     print_header("FUNDING ACCOUNT")
@@ -1626,6 +1666,12 @@ Examples:
     flag_parser.add_argument('--reason', required=True, help='Reason for the flag')
     flag_parser.add_argument('--private-key', help='Your private key (optional - falls back to Chief keystore)')
 
+    analysis_parser = subparsers.add_parser('submit-analysis-report', help='Submit a Forensic Lab analysis report linked to evidence (no custody change)')
+    analysis_parser.add_argument('--id', type=int, required=True, help='Evidence ID')
+    analysis_parser.add_argument('--report-cid', required=True, help='IPFS CID of the (encrypted) report document')
+    analysis_parser.add_argument('--findings', required=True, help='Short on-chain findings summary')
+    analysis_parser.add_argument('--private-key', help="Analyst's key (optional - auto-resolves via LOCAL_KEYSTORE_DIR/NODE_ROLE)")
+
     whitelist_parser = subparsers.add_parser('whitelist', help='Whitelist investigator')
     whitelist_parser.add_argument('--address', required=True, help='Investigator address')
     whitelist_parser.add_argument('--name', required=True, help='Full name')
@@ -1696,6 +1742,7 @@ Examples:
         'cancel-chief-rotation': cmd_cancel_chief_rotation,
         'chief-proposal-status': cmd_chief_proposal_status,
         'flag-evidence': cmd_flag_evidence,
+        'submit-analysis-report': cmd_submit_analysis_report,
     }
 
     handler = commands.get(args.command)

@@ -43,7 +43,55 @@ def create_app():
         return PortalUser.get_by_id(user_id)
 
     from flask_login import current_user
-    from flask import request, redirect, url_for
+    from flask import request, redirect, url_for, g
+
+    @app.context_processor
+    def inject_nav_capabilities():
+        """
+        Makes nav_caps AND proposal_status available to every template so
+        base.html can decide whether to render the Admin Panel link, and
+        whether to show the "active governance motion" banner - both
+        computed from LIVE chain state, never from a stored/cached role
+        label, so the nav can never show stale info after a suspension,
+        rotation, or chain reset.
+
+        proposal_status is only queried for users who could plausibly act
+        on it (Chief, Chief Justice, or any Guardian) - to avoid an extra
+        RPC round-trip for every single investigator/judge page load.
+        """
+        default_caps = {
+            'is_chief': False,
+            'admin_department': None,
+            'is_judge': False,
+            'is_chief_justice': False,
+            'is_guardian': False,
+        }
+        if not current_user.is_authenticated:
+            return {'nav_caps': default_caps, 'proposal_status': None}
+
+        if not hasattr(g, '_nav_caps'):
+            try:
+                from .utils import get_readonly_connector, get_capabilities
+                connector = get_readonly_connector()
+                g._nav_caps = get_capabilities(connector, current_user.eth_address)
+
+                g._proposal_status = None
+                caps = g._nav_caps
+                if caps.get('is_chief') or caps.get('is_chief_justice') or caps.get('is_guardian'):
+                    try:
+                        g._proposal_status = connector.get_chief_proposal_status()
+                    except Exception:
+                        g._proposal_status = None
+            except Exception:
+                # Network hiccup on a nav render should never crash the
+                # whole page - fail closed (hide admin link/banner) instead.
+                g._nav_caps = default_caps
+                g._proposal_status = None
+
+        return {
+            'nav_caps': g._nav_caps,
+            'proposal_status': getattr(g, '_proposal_status', None),
+        }
 
     @app.before_request
     def enforce_password_change():

@@ -8,9 +8,29 @@
     <h1>Admin Panel</h1>
   </div>
   <span class="chip chip-neutral">
-    {% if caps.is_chief %}Chief{% elif caps.admin_department %}{{ caps.admin_department }} Department Admin{% endif %}
+    {% if caps.is_chief %}Chief
+    {% elif caps.is_chief_justice %}Chief Justice
+    {% elif caps.admin_department %}{{ caps.admin_department }} Department Admin
+    {% elif caps.is_guardian %}Guardian
+    {% endif %}
   </span>
 </div>
+
+{% if proposal_status and proposal_status.is_active %}
+<div class="card" style="border-color:#93741f; background:#3a2f10; margin-bottom:1.5rem;">
+  <div class="card-title" style="border-color:#5a4a1a; color:#f3ead1;">
+    ⚠ Active Emergency Governance Motion
+  </div>
+  <p style="font-size:0.85rem; color:#f3ead1; margin-top:0;">
+    A Chief rotation is currently pending Guardian review. If you are a
+    Guardian, scroll to the Guardian Governance card below to cast your vote.
+  </p>
+  <dl class="kv">
+    <dt>Proposed New Chief</dt><dd class="hash">{{ proposal_status.proposed_chief }}</dd>
+    <dt>Approvals</dt><dd>{{ proposal_status.approvals }} / {{ proposal_status.threshold }}</dd>
+  </dl>
+</div>
+{% endif %}
 
 {% with cred_messages = get_flashed_messages(category_filter=['credentials']) %}
   {% for msg in cred_messages %}
@@ -30,6 +50,7 @@
   {% endfor %}
 {% endwith %}
 
+{% if caps.is_chief or caps.admin_department %}
 <div class="card">
   <div class="card-title">Pending Password Reset Requests {% if pending_resets %}({{ pending_resets|length }}){% endif %}</div>
   {% if pending_resets %}
@@ -48,7 +69,9 @@
     <p class="muted">No pending requests you're authorized to approve.</p>
   {% endif %}
 </div>
+{% endif %}
 
+{% if caps.is_chief or caps.admin_department %}
 <div class="grid-2">
   <div class="card">
     <div class="card-title">Whitelist &amp; Provision Login</div>
@@ -105,7 +128,7 @@
           <input type="checkbox" name="also_appoint_admin" style="width:auto;">
           Also appoint as Department Admin for this department
         </label>
-        <div class="hint">Without this, they're whitelisted as a regular investigator in that department only - not an admin. This grants admin capability in the same step.</div>
+        <div class="hint">Without this, they're whitelisted as a regular investigator in that department only - not an admin. This grants admin capability (and Guardian status) in the same step.</div>
       </div>
       {% else %}
       <p class="hint" style="margin-bottom:1rem;">Department is inferred automatically as your own ({{ caps.admin_department }}).</p>
@@ -116,7 +139,7 @@
       </div>
       <div class="field">
         <label for="fund_amount">Fund New Account (ETH)</label>
-        <input type="text" id="fund_amount" name="fund_amount" value="5" placeholder="Leave blank to skip">
+        <input type="text" id="fund_amount" name="fund_amount" value="1" placeholder="Leave blank to skip">
         <div class="hint">A freshly generated address has 0 ETH and can't pay gas for its own first transaction.</div>
       </div>
       <button type="submit" class="btn">Whitelist &amp; Create Login</button>
@@ -148,6 +171,7 @@
     </form>
   </div>
 </div>
+{% endif %}
 
 {% if caps.is_chief %}
 <div class="card">
@@ -181,7 +205,7 @@
     </div>
     <div class="field" style="margin-bottom:0;">
       <label for="fund_amount">Amount (ETH)</label>
-      <input type="text" id="fund_amount" name="fund_amount" value="5" required>
+      <input type="text" id="fund_amount" name="fund_amount" value="10" required>
     </div>
     <button type="submit" class="btn btn-outline">Send</button>
   </form>
@@ -245,7 +269,7 @@
 <div class="grid-2">
   <div class="card">
     <div class="card-title">Appoint Chief Justice</div>
-    <p class="muted" style="font-size:0.85rem;">Must already be a whitelisted judge. Enter their address directly - see note below if you'd rather pick from a list.</p>
+    <p class="muted" style="font-size:0.85rem;">Must already be a whitelisted judge. Enter their address directly.</p>
     <form method="POST" action="{{ url_for('admin.appoint_chief_justice') }}" style="display:flex; gap:0.6rem; align-items:flex-end;">
       <div class="field" style="flex:1; margin-bottom:0;">
         <label for="chief_justice_address">Judge's Address</label>
@@ -268,27 +292,94 @@
 </div>
 {% endif %}
 
-{% if (caps.is_guardian or caps.is_chief_justice or caps.admin_department) and not caps.is_chief %}
+<!-- ============================================================
+     GUARDIAN GOVERNANCE (Chief Rotation)
+     Visible to: any Guardian, the Chief Justice, and the Chief.
+     Fixed from the old version, which excluded the Chief Justice
+     entirely (they have no admin_department) and which nested the
+     resignation card inside this block by mistake.
+     ============================================================ -->
+{% if caps.is_guardian or caps.is_chief_justice or caps.is_chief %}
 <div class="card">
-  <div class="card-title">Guardian Governance (Chief Rotation)</div>
-  <p class="muted" style="font-size:0.85rem;">Propose, approve, or cancel a Chief rotation proposal as a Guardian.</p>
-  
-  <form method="POST" action="{{ url_for('admin.guardian_propose') }}" style="display:flex; gap:0.6rem; align-items:flex-end; margin-bottom:1rem;">
-    <div class="field" style="flex:1; margin-bottom:0;">
-      <label for="new_chief">Propose New Chief Address</label>
-      <input type="text" id="new_chief" name="new_chief" placeholder="0x..." required>
-    </div>
-    <button type="submit" class="btn">Propose</button>
-  </form>
+  <div class="card-title">Guardian Governance (Emergency Chief Rotation)</div>
+  <p class="muted" style="font-size:0.85rem;">
+    A 2-of-3 Guardian quorum (Police Admin, Forensic Lab Admin, Chief Justice) can force
+    a Chief rotation with no cooperation from the sitting Chief. Every proposal, approval,
+    and execution is a permanent, individually-attributable on-chain event.
+  </p>
 
-  <div style="display:flex; gap:0.6rem;">
-    <form method="POST" action="{{ url_for('admin.guardian_approve') }}">
-      <button type="submit" class="btn btn-success">Approve Rotation</button>
+  {% if proposal_status and proposal_status.is_active %}
+    <div class="card" style="background:#20242f; margin-bottom:1rem;">
+      <dl class="kv">
+        <dt>Proposed New Chief</dt><dd class="hash">{{ proposal_status.proposed_chief }}</dd>
+        <dt>Approvals</dt><dd>{{ proposal_status.approvals }} / {{ proposal_status.threshold }}</dd>
+      </dl>
+    </div>
+
+    {% if caps.is_guardian %}
+      <p class="muted" style="font-size:0.8rem;">
+        If you already approved this proposal, clicking Approve again will
+        simply fail on-chain with "Already approved" - the contract itself
+        prevents double-voting per address.
+      </p>
+      <div style="display:flex; gap:0.6rem;">
+        <form method="POST" action="{{ url_for('admin.guardian_approve') }}">
+          <button type="submit" class="btn btn-success">Approve Rotation</button>
+        </form>
+        <form method="POST" action="{{ url_for('admin.guardian_cancel') }}">
+          <button type="submit" class="btn btn-danger">Cancel Proposal</button>
+        </form>
+      </div>
+    {% else %}
+      <p class="muted" style="font-size:0.85rem;">Only Guardians may approve or cancel this proposal.</p>
+    {% endif %}
+
+  {% else %}
+    <p class="muted" style="font-size:0.85rem;">No active rotation proposal.</p>
+    {% if caps.is_guardian %}
+    <form method="POST" action="{{ url_for('admin.guardian_propose') }}" style="display:flex; gap:0.6rem; align-items:flex-end;">
+      <div class="field" style="flex:1; margin-bottom:0;">
+        <label for="new_chief">Propose New Chief Address</label>
+        <input type="text" id="new_chief" name="new_chief" placeholder="0x..." required>
+      </div>
+      <button type="submit" class="btn">Propose</button>
     </form>
-    <form method="POST" action="{{ url_for('admin.guardian_cancel') }}">
-      <button type="submit" class="btn btn-danger">Cancel Proposal</button>
-    </form>
+    {% endif %}
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- ============================================================
+     VOLUNTARY RESIGNATION & SUCCESSION
+     Strictly Chief-only. Previously this was nested inside the
+     Guardian card and visible to Department Admins - fixed.
+     ============================================================ -->
+{% if caps.is_chief %}
+<div class="card" style="border-color:#721c24; background:#1a0f12;">
+  <div class="card-title" style="border-color:#3a1418; color:#f8d7da; display:flex; justify-content:space-between; align-items:center;">
+    <span>Voluntary Resignation &amp; Succession</span>
+    <span class="chip chip-danger">IRREVERSIBLE ACTION</span>
   </div>
+  <p class="muted" style="font-size:0.85rem;">
+    Executing voluntary resignation permanently yields on-chain Chief privileges to the
+    designated successor:
+    <strong>(1)</strong> Contract executive control transfers on-chain,
+    <strong>(2)</strong> your current portal account is deactivated, and
+    <strong>(3)</strong> your Ethereum address is permanently blacklisted against all
+    future registrations.
+  </p>
+  <form action="{{ url_for('admin.resign_chief') }}" method="POST"
+        onsubmit="return confirm('CRITICAL: This permanently relinquishes Chief authority, deactivates your account, and blacklists your address. Proceed?');">
+    <div class="field">
+      <label for="successor_address">Designated Successor Address (Whitelisted Judge/Official)</label>
+      <input type="text" id="successor_address" name="successor_address" placeholder="0x..." required>
+    </div>
+    <div class="field">
+      <label for="resignation_statement">Formal Declaration / Reason for Stepping Down</label>
+      <input type="text" id="resignation_statement" name="resignation_statement" placeholder="Official statement..." required>
+    </div>
+    <button type="submit" class="btn btn-danger">Relinquish Office &amp; Transfer Chief Authority</button>
+  </form>
 </div>
 {% endif %}
 

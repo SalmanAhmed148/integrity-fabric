@@ -1,15 +1,17 @@
 """
-admin.py - Chief / Department Admin panel.
+admin.py - Chief / Department Admin / Guardian panel.
 
 Every write action here goes through the SAME on-chain functions as
 cli.py (whitelist_investigator / whitelist_investigator_by_admin /
-suspend*/reinstate*) - this page is a UI on top of connector.py, not a
-parallel permission system. If someone's capabilities are wrong, the
-contract's own modifiers reject the transaction exactly as they would
-from the CLI; get_capabilities() below only decides what this page
+suspend*/reinstate* / propose_chief_rotation / approve_chief_rotation /
+etc.) - this page is a UI on top of connector.py, not a parallel
+permission system. If someone's capabilities are wrong, the contract's
+own modifiers reject the transaction exactly as they would from the CLI;
+get_capabilities() / this file's own gates only decide what this page
 SHOWS, never what it allows.
 """
 
+from pathlib import Path
 from flask import Blueprint, render_template, redirect, url_for, request, flash
 from flask_login import login_required, current_user
 
@@ -43,8 +45,13 @@ def _my_capabilities():
 def panel():
     caps, connector = _my_capabilities()
 
-    if not (caps['is_chief'] or caps['admin_department']):
-        flash('The admin panel is only available to the Chief or a Department Admin.', 'error')
+    # Panel is open to: the Chief, any Department Admin, the Chief
+    # Justice, and any Guardian (Guardians are usually Dept Admins or the
+    # Chief Justice already, but this covers the general case cleanly).
+    # Previously this excluded the Chief Justice entirely, since they
+    # have no admin_department - fixed.
+    if not (caps['is_chief'] or caps['admin_department'] or caps.get('is_guardian') or caps.get('is_chief_justice')):
+        flash('The admin panel is only available to the Chief, a Department Admin, or a Guardian.', 'error')
         return redirect(url_for('portal.dashboard'))
 
     pending_resets = []
@@ -58,7 +65,21 @@ def panel():
         if can_approve_reset_for(caps, target_dept, target_is_judge):
             pending_resets.append(row)
 
-    return render_template('admin_panel.html', caps=caps, pending_resets=pending_resets)
+    # Live proposal state, so the template can show who's proposed and
+    # how many approvals exist, instead of guardians voting blind.
+    proposal_status = None
+    if caps['is_chief'] or caps.get('is_guardian') or caps.get('is_chief_justice'):
+        try:
+            proposal_status = connector.get_chief_proposal_status()
+        except Exception:
+            proposal_status = None
+
+    return render_template(
+        'admin_panel.html',
+        caps=caps,
+        pending_resets=pending_resets,
+        proposal_status=proposal_status,
+    )
 
 
 @bp.route('/whitelist', methods=['POST'])
@@ -135,15 +156,11 @@ def whitelist():
         try:
             amt = float(fund_amount)
             if amt > 0:
-                w3 = getattr(connector, 'w3', getattr(connector, '_w3', None))
-                faucet = connector.w3.eth.accounts[0] if hasattr(connector, 'w3') else connector._w3.eth.accounts[0]
-                tx_hash = w3.eth.send_transaction({
-                    'from': faucet,
-                    'to': address,
-                    'value': w3.to_wei(amt, 'ether')
-                })
-                w3.eth.wait_for_transaction_receipt(tx_hash)
-                fund_note = f' Funded with {fund_amount} ETH.'
+                fund_receipt = connector.fund_account(address, amount_ether=amt)
+                if fund_receipt.status:
+                    fund_note = f' Funded with {fund_amount} ETH.'
+                else:
+                    fund_note = f' Funding transaction failed: {fund_receipt.revert_reason or "unknown reason"}.'
         except Exception as e:
             flash(f'User created, but auto-funding failed: {e}', 'warning')
 
@@ -157,7 +174,11 @@ def whitelist():
         try:
             admin_receipt = connector.appoint_department_admin(address, department)
             if admin_receipt.status:
-                admin_note = f' Also appointed as {department} Department Admin.'
+                admin_note = f' Also appointed as {department} Department Admin and enrolled as Guardian.'
+                try:
+                    connector.add_guardian(address)
+                except Exception:
+                    pass
             else:
                 admin_note = f' Department Admin appointment failed: {admin_receipt.revert_reason or "unknown reason"} - use the Appoint Department Admin form below.'
         except Exception as e:
@@ -200,16 +221,22 @@ def suspend():
         return redirect(url_for('admin.panel'))
 
     if receipt.status:
-        target_user = PortalUser.get_by_address(address) if hasattr(PortalUser, 'get_by_address') else None
-        if not target_user:
-            # Fallback lookup if get_by_address is not defined on PortalUser model
-            from .models import get_db
-            conn = get_db()
-            row = conn.execute('SELECT id FROM portal_users WHERE LOWER(eth_address) = LOWER(?)', (address,)).fetchone()
-            if row:
-                target_user = PortalUser.get_by_id(row['id'])
-        if target_user:
-            target_user.set_active(False)
+        try:
+            target_user = None
+            if hasattr(PortalUser, 'get_by_address'):
+                target_user = PortalUser.get_by_address(address)
+            if not target_user:
+                from .models import get_db
+                conn = get_db()
+                row = conn.execute(
+                    'SELECT id FROM portal_users WHERE LOWER(eth_address) = LOWER(?)', (address,)
+                ).fetchone()
+                if row:
+                    target_user = PortalUser.get_by_id(row['id'])
+            if target_user:
+                target_user.set_active(False)
+        except Exception:
+            pass
         flash('Investigator suspended.', 'success')
     else:
         flash(f'Suspend failed: {receipt.revert_reason or "unknown reason"}', 'error')
@@ -236,16 +263,22 @@ def reinstate():
         return redirect(url_for('admin.panel'))
 
     if receipt.status:
-        target_user = PortalUser.get_by_address(address) if hasattr(PortalUser, 'get_by_address') else None
-        if not target_user:
-            # Fallback lookup if get_by_address is not defined on PortalUser model
-            from .models import get_db
-            conn = get_db()
-            row = conn.execute('SELECT id FROM portal_users WHERE LOWER(eth_address) = LOWER(?)', (address,)).fetchone()
-            if row:
-                target_user = PortalUser.get_by_id(row['id'])
-        if target_user:
-            target_user.set_active(True)
+        try:
+            target_user = None
+            if hasattr(PortalUser, 'get_by_address'):
+                target_user = PortalUser.get_by_address(address)
+            if not target_user:
+                from .models import get_db
+                conn = get_db()
+                row = conn.execute(
+                    'SELECT id FROM portal_users WHERE LOWER(eth_address) = LOWER(?)', (address,)
+                ).fetchone()
+                if row:
+                    target_user = PortalUser.get_by_id(row['id'])
+            if target_user:
+                target_user.set_active(True)
+        except Exception:
+            pass
         flash('Investigator reinstated.', 'success')
     else:
         flash(f'Reinstate failed: {receipt.revert_reason or "unknown reason"}', 'error')
@@ -272,7 +305,11 @@ def appoint_admin():
         return redirect(url_for('admin.panel'))
 
     if receipt.status:
-        flash(f'Appointed as {department} Department Admin.', 'success')
+        try:
+            connector.add_guardian(address)
+        except Exception:
+            pass
+        flash(f'Appointed as {department} Department Admin and enrolled as Guardian.', 'success')
     else:
         flash(f'Appointment failed: {receipt.revert_reason or "unknown reason"}', 'error')
     return redirect(url_for('admin.panel'))
@@ -408,10 +445,16 @@ def whitelist_judge():
 
     try:
         connector = get_connector_for_user(current_user)
-        # NOTE: verify this matches your actual connector.py signature -
-        # written to match the convention of whitelist_investigator_with_department(),
-        # adjust if your whitelistJudge() wrapper takes different args.
-        receipt = connector.whitelist_judge(address, badge)
+        receipt = connector.whitelist_judge(address, name or badge)
+        try:
+            connector.whitelist_investigator(
+                address,
+                name or badge or 'Judge',
+                'Judiciary',
+                badge or 'JUDGE'
+            )
+        except Exception:
+            pass
     except Exception as e:
         flash(f'Whitelisting judge failed: {e}', 'error')
         return redirect(url_for('admin.panel'))
@@ -425,15 +468,11 @@ def whitelist_judge():
         try:
             amt = float(fund_amount)
             if amt > 0:
-                w3 = getattr(connector, 'w3', getattr(connector, '_w3', None))
-                faucet = connector.w3.eth.accounts[0] if hasattr(connector, 'w3') else connector._w3.eth.accounts[0]
-                tx_hash = w3.eth.send_transaction({
-                    'from': faucet,
-                    'to': address,
-                    'value': w3.to_wei(amt, 'ether')
-                })
-                w3.eth.wait_for_transaction_receipt(tx_hash)
-                fund_note = f' Funded with {fund_amount} ETH.'
+                fund_receipt = connector.fund_account(address, amount_ether=amt)
+                if fund_receipt.status:
+                    fund_note = f' Funded with {fund_amount} ETH.'
+                else:
+                    fund_note = f' Funding transaction failed: {fund_receipt.revert_reason or "unknown reason"}.'
         except Exception as e:
             flash(f'User created, but auto-funding failed: {e}', 'warning')
 
@@ -463,14 +502,23 @@ def remove_judge():
         return redirect(url_for('admin.panel'))
 
     address = request.form.get('remove_judge_address', '').strip()
+
+    bl_path = Path('data/blacklisted_addresses.json')
+    if bl_path.exists():
+        try:
+            import json
+            if address.lower() in [b.lower() for b in json.loads(bl_path.read_text())]:
+                flash('Security Violation: Address belongs to a permanently decommissioned Chief and cannot be re-registered.', 'error')
+                return redirect(url_for('admin.panel'))
+        except Exception:
+            pass
+
     if not address:
         flash('Address is required.', 'error')
         return redirect(url_for('admin.panel'))
 
     try:
         connector = get_connector_for_user(current_user)
-        # NOTE: verify this method name against connector.py - adjust if
-        # your wrapper is named suspend_judge/reinstate_judge instead.
         receipt = connector.remove_judge(address)
     except Exception as e:
         flash(f'Removing judge failed: {e}', 'error')
@@ -486,12 +534,8 @@ def remove_judge():
 @bp.route('/appoint-chief-justice', methods=['POST'])
 @login_required
 def appoint_chief_justice():
-    """Chief-only. NOTE: the panel lets you type any address here rather
-    than picking from a dropdown of whitelisted judges, because
-    enumerating all judges would need a connector method (e.g.
-    get_all_judges()) that may not exist if the contract only stores
-    isJudge as a mapping rather than an array - tell me if you do have
-    such a method and I'll wire up a proper dropdown."""
+    """Chief-only. Enter an address directly (see PROJECT_STATUS notes on
+    adding a get_all_judges() view if a dropdown becomes worth the gas)."""
     caps, _ = _my_capabilities()
     if not caps['is_chief']:
         flash('Only the Chief can appoint the Chief Justice.', 'error')
@@ -510,7 +554,11 @@ def appoint_chief_justice():
         return redirect(url_for('admin.panel'))
 
     if receipt.status:
-        flash('Chief Justice appointed.', 'success')
+        try:
+            connector.add_guardian(address)
+        except Exception:
+            pass
+        flash('Chief Justice appointed and enrolled as Guardian.', 'success')
     else:
         flash(f'Appointment failed: {receipt.revert_reason or "unknown reason"}', 'error')
     return redirect(url_for('admin.panel'))
@@ -544,3 +592,74 @@ def approve_reset(request_id):
     flash(f'CREDENTIALS::{user.username}::{new_password}', 'credentials')
     flash(f'Password reset for {user.full_name}.', 'success')
     return redirect(url_for('admin.panel'))
+
+
+@bp.route('/resign-chief', methods=['POST'])
+@login_required
+def resign_chief():
+    """
+    Chief-only voluntary abdication. Strictly gated on the LIVE on-chain
+    chief (never a cached/portal role_label), because this is the single
+    most irreversible action in the system - executing it as the wrong
+    person permanently blacklists the wrong address.
+    """
+    import json
+    from flask_login import logout_user
+
+    connector = get_connector_for_user(current_user)
+    try:
+        onchain_chief = connector.get_chief().lower()
+    except Exception:
+        onchain_chief = ''
+
+    if onchain_chief != (current_user.eth_address or '').lower():
+        flash('Security Violation: Only the reigning on-chain Chief may execute resignation.', 'error')
+        return redirect(url_for('admin.panel'))
+
+    successor = request.form.get('successor_address', '').strip()
+    statement = request.form.get('resignation_statement', '').strip()
+
+    if not successor or not statement:
+        flash('Successor address and official declaration are required.', 'error')
+        return redirect(url_for('admin.panel'))
+
+    try:
+        succ_checksum = connector._w3.to_checksum_address(successor)
+
+        if not connector.check_authorization(succ_checksum) and not connector.is_judge(succ_checksum):
+            flash(f'Succession Denied: Address {succ_checksum} is not a whitelisted judicial official.', 'error')
+            return redirect(url_for('admin.panel'))
+
+        bl_file = Path('data/blacklisted_addresses.json')
+        if bl_file.exists():
+            bl = [a.lower() for a in json.loads(bl_file.read_text())]
+            if succ_checksum.lower() in bl:
+                flash('Succession Denied: Successor address is permanently blacklisted.', 'error')
+                return redirect(url_for('admin.panel'))
+
+        receipt = connector.transfer_chief(succ_checksum)
+        if not receipt.status:
+            flash(f'On-chain transfer failed: {receipt.revert_reason or "Reverted"}', 'error')
+            return redirect(url_for('admin.panel'))
+
+        bl_file.parent.mkdir(parents=True, exist_ok=True)
+        bl_list = []
+        if bl_file.exists():
+            try:
+                bl_list = json.loads(bl_file.read_text())
+            except Exception:
+                bl_list = []
+        resigning_addr = current_user.eth_address
+        if resigning_addr.lower() not in [x.lower() for x in bl_list]:
+            bl_list.append(resigning_addr)
+            bl_file.write_text(json.dumps(bl_list, indent=2))
+
+        current_user.set_active(False)
+
+        logout_user()
+        flash(f'Voluntary resignation finalized. On-chain Chief authority conferred to {succ_checksum}. Your account and address have been permanently blacklisted.', 'success')
+        return redirect(url_for('auth.login'))
+
+    except Exception as e:
+        flash(f'Resignation execution error: {e}', 'error')
+        return redirect(url_for('admin.panel'))

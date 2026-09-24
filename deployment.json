@@ -1,9 +1,9 @@
 {
-  "contract_address": "0x2035d2E085c492E4dEaeF37f6FC8e6fb7181064B",
-  "transaction_hash": "cbd8c268c9741a20baf91f377e67fbe2c183d5ef81a534e520e921a2c15a3ca2",
-  "block_number": 3135,
-  "gas_used": 5469077,
+  "contract_address": "0x8CC1FB1F08de779c80D6500670adD07548CC239A",
+  "transaction_hash": "6c10766504d33ff24981863c80a4487f14b9785f28c9289d759d75175a35154f",
+  "block_number": 5784,
+  "gas_used": 4757189,
   "chief_address": "0xF2ffb1f84930cc8CAdF0028dD1F045c0431fDa39",
-  "deployed_at": "1788347977",
+  "deployed_at": "1789896649",
   "network": "geth-poa"
 }

@@ -28,6 +28,20 @@ def login():
             flash('This account has been deactivated. Contact the Chief.', 'error')
             return render_template('login.html', prefill_username=username)
 
+        try:
+            from .utils import get_readonly_connector
+            conn = get_readonly_connector()
+            is_auth = (
+                conn.check_authorization(user.eth_address)
+                or conn.is_judge(user.eth_address)
+                or (user.eth_address.lower() == conn.get_chief().lower())
+            )
+            if not is_auth:
+                flash('Access Denied: Your on-chain investigator status is suspended or revoked.', 'error')
+                return render_template('login.html', prefill_username=username)
+        except Exception:
+            pass
+
         login_user(user)
         next_page = request.args.get('next')
         return redirect(next_page or url_for('portal.dashboard'))

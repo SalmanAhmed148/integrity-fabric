@@ -1,35 +1,3 @@
-def get_node_for_department(department: str = None):
-    mapping = {
-        'Forensic Lab': 'forensic',
-        'ForensicLab': 'forensic',
-        'forensic': 'forensic',
-        'Court': 'court',
-        'court': 'court',
-        'Police': 'police',
-        'police': 'police'
-    }
-    label = mapping.get(department, 'police')
-    node = next((n for n in NODES if n[0] == label), None)
-    if node:
-        _, rpc, host, port = node
-        try:
-            from web3 import Web3
-            w3 = Web3(Web3.HTTPProvider(rpc, request_kwargs={'timeout': 2}))
-            if w3.is_connected():
-                return node
-        except Exception:
-            pass
-    return get_working_node()
-
-
-def _resolve_user_passphrase(keystore_dir: str) -> str:
-    p = Path(keystore_dir)
-    if (p / 'passphrase.txt').is_file():
-        return str(p / 'passphrase.txt')
-    if (p.parent / 'passphrase.txt').is_file():
-        return str(p.parent / 'passphrase.txt')
-    return './keystores/passphrase.txt'
-
 """
 utils.py - Shared helpers for the Integrity Fabric web portal.
 
@@ -114,7 +82,11 @@ def get_connector_for_user(user, node_label: Optional[str] = None) -> Blockchain
     connector = BlockchainConnector(provider_url=rpc_url)
     connector.connect()
     connector.load_contract(CONTRACT_ADDRESS)
-    connector.set_account_from_keystore(keystore_dir=user.keystore_dir, passphrase_file=_resolve_user_passphrase(user.keystore_dir), address=getattr(user, "address", getattr(user, "eth_address", None)))
+    connector.set_account_from_keystore(
+        keystore_dir=user.keystore_dir,
+        passphrase_file=resolve_passphrase_file(user),
+        address=user.eth_address,
+    )
     return connector
 
 
@@ -132,7 +104,11 @@ def get_orchestrator_for_user(user) -> EvidenceOrchestrator:
         ipfs_port=ipfs_port,
     )
     orchestrator.connector.load_contract(CONTRACT_ADDRESS)
-    orchestrator.connector.set_account_from_keystore(keystore_dir=user.keystore_dir, passphrase_file=_resolve_user_passphrase(user.keystore_dir), address=getattr(user, "address", getattr(user, "eth_address", None)))
+    orchestrator.connector.set_account_from_keystore(
+        keystore_dir=user.keystore_dir,
+        passphrase_file=resolve_passphrase_file(user),
+        address=user.eth_address,
+    )
     return orchestrator
 
 
@@ -255,9 +231,93 @@ def can_approve_reset_for(approver_caps: dict, target_department: str, target_is
     return bool(approver_caps['admin_department']) and approver_caps['admin_department'] == target_department
 
 
-def get_readonly_connector() -> BlockchainConnector:
-    """Read-only connector (no signing) for public/verification pages and list views."""
-    _, rpc_url, _, _ = get_working_node()
+def resolve_passphrase_file(user) -> str:
+    """
+    Figures out which passphrase file actually unlocks a person's
+    keystore, trying the most likely locations in order rather than
+    blindly falling back to the shared node passphrase. This exists
+    because wrong-passphrase-file mismatches (surfacing as "MAC
+    mismatch") have been the single most repeated bug this session -
+    personal keystores almost always use their OWN distinct passphrase,
+    not the shared one used by the 3 infrastructure nodes.
+
+    Order tried:
+    1. user.passphrase_file, if explicitly set (always wins - this is
+       an intentional override, never second-guessed).
+    2. <keystore_dir>/passphrase.txt
+    3. <keystore_dir's parent>/passphrase.txt  (matches the
+       personal-keystores/<name>/passphrase.txt convention used
+       elsewhere in this project, where keystore_dir points at the
+       nested .../keystore subfolder)
+    4. Shared default (./keystores/passphrase.txt) as a last resort.
+    """
+    if user.passphrase_file:
+        return user.passphrase_file
+
+    keystore_dir = Path(user.keystore_dir)
+    candidates = [
+        keystore_dir / 'passphrase.txt',
+        keystore_dir.parent / 'passphrase.txt',
+    ]
+    for candidate in candidates:
+        if candidate.exists():
+            return str(candidate)
+
+    return './keystores/passphrase.txt'
+
+
+# Cosmetic-only node preference by department/role - since all 3 nodes
+# share identical synced chain state (confirmed this session), which
+# endpoint serves a given request has NO functional effect on
+# correctness. This exists purely so the "Network Status" card reflects
+# a person's own department for a more realistic demo, with automatic
+# fallback to any reachable node if their preferred one is down.
+DEPARTMENT_NODE_PREFERENCE = {
+    'police': 'police',
+    'forensiclab': 'forensic',
+    'forensic lab': 'forensic',
+    'court': 'court',
+    'judge': 'court',
+    'chief justice': 'court',
+}
+
+
+def get_preferred_node(department_or_role: Optional[str] = None) -> tuple:
+    """
+    Returns (label, rpc_url, ipfs_host, ipfs_port) for the node matching
+    the given department/role, falling back to get_working_node() (any
+    reachable node) if there's no match or the preferred node is down.
+    """
+    preferred_label = None
+    if department_or_role:
+        preferred_label = DEPARTMENT_NODE_PREFERENCE.get(department_or_role.strip().lower())
+
+    if preferred_label:
+        node = next((n for n in NODES if n[0] == preferred_label), None)
+        if node:
+            label, rpc_url, ipfs_host, ipfs_port = node
+            try:
+                connector = BlockchainConnector(provider_url=rpc_url)
+                if connector.connect().get('connected'):
+                    return node
+            except Exception:
+                pass  # fall through to generic fallback below
+
+    return get_working_node()
+
+
+def get_readonly_connector(node_label: Optional[str] = None) -> BlockchainConnector:
+    """Read-only connector (no signing) for public/verification pages and list views.
+    Optionally pinned to a specific node label, so a page that already
+    decided which node to display (e.g. via get_preferred_node) reads
+    from that SAME node rather than a possibly-different one."""
+    if node_label:
+        node = next((n for n in NODES if n[0] == node_label), None)
+        if node is None:
+            raise ValueError(f"Unknown node label: {node_label}")
+        _, rpc_url, _, _ = node
+    else:
+        _, rpc_url, _, _ = get_working_node()
     connector = BlockchainConnector(provider_url=rpc_url)
     connector.connect()
     connector.load_contract(CONTRACT_ADDRESS)

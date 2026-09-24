@@ -8,6 +8,55 @@ pragma solidity ^0.8.0;
  * @notice This contract manages evidence registration and custody transfers on the blockchain
  */
 contract ForensicRegistry {
+
+    // ============ Custom Errors (EIP-170 size optimization) ============
+    // Custom errors are far cheaper in deployed bytecode than
+    // require(cond, "string") reverts - no ABI string encoding at each
+    // call site, just a 4-byte selector. Error names map 1:1 to the old
+    // revert message text (e.g. E_NotADepartmentAdmin == old "Not a
+    // department admin" string) so behavior is otherwise unchanged.
+    error E_OnlyChief();
+    error E_OnlyChiefOrJudge();
+    error E_NotAGuardian();
+    error E_ChiefNoGuardian();
+    error E_NotAuthorized();
+    error E_OnlyCustodianCanDoThis();
+    error E_NoEvidence();
+    error E_BadDepartment();
+    error E_AdminNotListed();
+    error E_NoDeptAdmin();
+    error E_AdminSuspended();
+    error E_BadAddress();
+    error E_EmptyName();
+    error E_AlreadyListed();
+    error E_NotWhitelisted();
+    error E_NoRemoveChief();
+    error E_WrongDept();
+    error E_UseTransferchief();
+    error E_NoPriorRecord();
+    error E_SameAsChief();
+    error E_MustBeJudge();
+    error E_IsGuardian();
+    error E_MustBeDeptAdminOrChiefJustice();
+    error E_NoProposal();
+    error E_AlreadyApproved();
+    error E_AlreadyAJudge();
+    error E_NotAJudge();
+    error E_NotAuthorizedToFlagEvidence();
+    error E_EmptyReason();
+    error E_OnlyForensicLabInvestigatorsCanSubmitAnalysisReports();
+    error E_NoReportCid();
+    error E_EmptyCaseId();
+    error E_NoFileHash();
+    error E_EmptyCid();
+    error E_BadRecipient();
+    error E_NoSelfXfer();
+    error E_PendingXfer();
+    error E_NoTransfer();
+    error E_NotRecipient();
+    error E_BadCustodian();
+    error E_NotInitiator();
+    error E_BadIndex();
     
     // ============ State Variables ============
     
@@ -106,7 +155,7 @@ contract ForensicRegistry {
 
     /// @notice Maps evidence ID to its current legal disposition. Defaults
     /// to Active (enum zero value) for every evidence ID automatically.
-    mapping(uint256 => LegalStatus) public legalStatus;
+    mapping(uint256 => LegalStatus) private legalStatus;
     
     // ============ Structs ============
     
@@ -197,22 +246,22 @@ contract ForensicRegistry {
     // ============ Mappings ============
     
     /// @notice Maps evidence ID to Evidence struct
-    mapping(uint256 => Evidence) public evidenceRegistry;
+    mapping(uint256 => Evidence) private evidenceRegistry;
     
     /// @notice Maps investigator address to Investigator struct
-    mapping(address => Investigator) public investigators;
+    mapping(address => Investigator) private investigators;
     
     /// @notice Maps address to whitelist status
     mapping(address => bool) public isWhitelisted;
     
     /// @notice Maps evidence ID to array of COMPLETED custody transfers
-    mapping(uint256 => CustodyTransfer[]) public custodyHistory;
+    mapping(uint256 => CustodyTransfer[]) private custodyHistory;
     
     /// @notice Maps case ID to array of evidence IDs
-    mapping(string => uint256[]) public caseEvidence;
+    mapping(string => uint256[]) private caseEvidence;
 
     /// @notice Maps evidence ID to its current pending transfer, if any
-    mapping(uint256 => PendingTransfer) public pendingTransfers;
+    mapping(uint256 => PendingTransfer) private pendingTransfers;
     
     // ============ Events ============
     
@@ -366,19 +415,26 @@ contract ForensicRegistry {
         string reason,
         uint256 timestamp
     );
+
+    /// @notice Emitted when a Forensic Lab analyst submits an analysis
+    /// report linked to a piece of evidence. Purely additive - never
+    /// changes custody, the file hash, the IPFS CID, or legal status.
+    event AnalysisReportSubmitted(
+        uint256 indexed evidenceId,
+        address indexed analyst,
+        string reportCID,
+        uint256 timestamp
+    );
     
     // ============ Modifiers ============
     
     modifier onlyChief() {
-        require(msg.sender == chief, "Only chief");
+        if (!(msg.sender == chief)) revert E_OnlyChief();
         _;
     }
 
     modifier onlyJudgeOrChief() {
-        require(
-            msg.sender == chief || isJudge[msg.sender],
-            "Only chief or judge"
-        );
+        if (!(msg.sender == chief || isJudge[msg.sender])) revert E_OnlyChiefOrJudge();
         _;
     }
 
@@ -387,26 +443,23 @@ contract ForensicRegistry {
     /// case they ended up flagged as a guardian. Defense in depth: the
     /// real prevention is in addGuardian(), this is a second checkpoint.
     modifier onlyGuardian() {
-        require(isGuardian[msg.sender], "Only a guardian");
-        require(msg.sender != chief, "Chief cannot be a guardian");
+        if (!(isGuardian[msg.sender])) revert E_NotAGuardian();
+        if (!(msg.sender != chief)) revert E_ChiefNoGuardian();
         _;
     }
     
     modifier onlyWhitelisted() {
-        require(isWhitelisted[msg.sender], "Investigator not authorized");
+        if (!(isWhitelisted[msg.sender])) revert E_NotAuthorized();
         _;
     }
     
     modifier onlyCustodian(uint256 _evidenceId) {
-        require(
-            evidenceRegistry[_evidenceId].currentCustodian == msg.sender,
-            "Only custodian can do this"
-        );
+        if (!(evidenceRegistry[_evidenceId].currentCustodian == msg.sender)) revert E_OnlyCustodianCanDoThis();
         _;
     }
     
     modifier evidenceExists(uint256 _evidenceId) {
-        require(_evidenceId > 0 && _evidenceId <= evidenceCount, "Evidence does not exist");
+        if (!(_evidenceId > 0 && _evidenceId <= evidenceCount)) revert E_NoEvidence();
         _;
     }
     
@@ -442,8 +495,8 @@ contract ForensicRegistry {
      * investigator whitelist status is untouched).
      */
     function appointDepartmentAdmin(address _admin, Department _dept) public onlyChief {
-        require(_dept != Department.None, "Must specify a real department");
-        require(isWhitelisted[_admin], "Admin must be whitelisted first");
+        if (!(_dept != Department.None)) revert E_BadDepartment();
+        if (!(isWhitelisted[_admin])) revert E_AdminNotListed();
 
         departmentAdminOf[_admin] = _dept;
         emit DepartmentAdminAppointed(_admin, _dept, block.timestamp);
@@ -451,7 +504,7 @@ contract ForensicRegistry {
 
     /// @dev Revoke Department Admin privileges (their investigator status is untouched).
     function revokeDepartmentAdmin(address _admin) public onlyChief {
-        require(departmentAdminOf[_admin] != Department.None, "Not a department admin");
+        if (!(departmentAdminOf[_admin] != Department.None)) revert E_NoDeptAdmin();
 
         Department dept = departmentAdminOf[_admin];
         departmentAdminOf[_admin] = Department.None;
@@ -500,7 +553,8 @@ contract ForensicRegistry {
         string memory _badgeId
     ) public {
         Department dept = departmentAdminOf[msg.sender];
-        require(dept != Department.None, "Not a department admin");
+        if (!(dept != Department.None)) revert E_NoDeptAdmin();
+        if (!(isWhitelisted[msg.sender])) revert E_AdminSuspended();
         _whitelistInvestigator(_investigator, _name, _role, _badgeId, dept);
     }
 
@@ -511,9 +565,9 @@ contract ForensicRegistry {
         string memory _badgeId,
         Department _dept
     ) private {
-        require(_investigator != address(0), "Invalid address");
-        require(bytes(_name).length > 0, "Name cannot be empty");
-        require(!isWhitelisted[_investigator], "Already whitelisted");
+        if (!(_investigator != address(0))) revert E_BadAddress();
+        if (!(bytes(_name).length > 0)) revert E_EmptyName();
+        if (!(!isWhitelisted[_investigator])) revert E_AlreadyListed();
 
         isWhitelisted[_investigator] = true;
         investigators[_investigator] = Investigator({
@@ -532,8 +586,8 @@ contract ForensicRegistry {
     
     /// @dev Chief-level removal - works on anyone in any department.
     function removeInvestigator(address _investigator) public onlyChief {
-        require(isWhitelisted[_investigator], "Not whitelisted");
-        require(_investigator != chief, "Cannot remove chief");
+        if (!(isWhitelisted[_investigator])) revert E_NotWhitelisted();
+        if (!(_investigator != chief)) revert E_NoRemoveChief();
         
         isWhitelisted[_investigator] = false;
         investigators[_investigator].isWhitelisted = false;
@@ -548,13 +602,11 @@ contract ForensicRegistry {
      */
     function removeInvestigatorByAdmin(address _investigator) public {
         Department dept = departmentAdminOf[msg.sender];
-        require(dept != Department.None, "Not a department admin");
-        require(isWhitelisted[_investigator], "Not whitelisted");
-        require(
-            investigators[_investigator].department == dept,
-            "Not in your department"
-        );
-        require(_investigator != chief, "Cannot remove chief");
+        if (!(dept != Department.None)) revert E_NoDeptAdmin();
+        if (!(isWhitelisted[msg.sender])) revert E_AdminSuspended();
+        if (!(isWhitelisted[_investigator])) revert E_NotWhitelisted();
+        if (!(investigators[_investigator].department == dept)) revert E_WrongDept();
+        if (!(_investigator != chief)) revert E_NoRemoveChief();
 
         isWhitelisted[_investigator] = false;
         investigators[_investigator].isWhitelisted = false;
@@ -576,8 +628,8 @@ contract ForensicRegistry {
     // needing to retype their details from scratch to bring them back.
 
     function suspendInvestigator(address _investigator) public onlyChief {
-        require(isWhitelisted[_investigator], "Not currently whitelisted");
-        require(_investigator != chief, "Use transferChief for the chief");
+        if (!(isWhitelisted[_investigator])) revert E_NotWhitelisted();
+        if (!(_investigator != chief)) revert E_UseTransferchief();
 
         isWhitelisted[_investigator] = false;
         investigators[_investigator].isWhitelisted = false;
@@ -586,8 +638,8 @@ contract ForensicRegistry {
     }
 
     function reinstateInvestigator(address _investigator) public onlyChief {
-        require(!isWhitelisted[_investigator], "Already whitelisted");
-        require(bytes(investigators[_investigator].name).length > 0, "No prior record exists");
+        if (!(!isWhitelisted[_investigator])) revert E_AlreadyListed();
+        if (!(bytes(investigators[_investigator].name).length > 0)) revert E_NoPriorRecord();
 
         isWhitelisted[_investigator] = true;
         investigators[_investigator].isWhitelisted = true;
@@ -596,11 +648,15 @@ contract ForensicRegistry {
     }
 
     /// @dev Department-Admin-scoped suspend, mirroring removeInvestigatorByAdmin's isolation.
+    /// Also requires the ADMIN THEMSELVES to still be whitelisted - closes the
+    /// gap where a suspended admin retained roster control over their own
+    /// department indefinitely (departmentAdminOf never cleared on suspend).
     function suspendInvestigatorByAdmin(address _investigator) public {
         Department dept = departmentAdminOf[msg.sender];
-        require(dept != Department.None, "Not a department admin");
-        require(isWhitelisted[_investigator], "Not currently whitelisted");
-        require(investigators[_investigator].department == dept, "Not in your department");
+        if (!(dept != Department.None)) revert E_NoDeptAdmin();
+        if (!(isWhitelisted[msg.sender])) revert E_AdminSuspended();
+        if (!(isWhitelisted[_investigator])) revert E_NotWhitelisted();
+        if (!(investigators[_investigator].department == dept)) revert E_WrongDept();
 
         isWhitelisted[_investigator] = false;
         investigators[_investigator].isWhitelisted = false;
@@ -611,9 +667,10 @@ contract ForensicRegistry {
     /// @dev Department-Admin-scoped reinstatement, mirroring the isolation above.
     function reinstateInvestigatorByAdmin(address _investigator) public {
         Department dept = departmentAdminOf[msg.sender];
-        require(dept != Department.None, "Not a department admin");
-        require(!isWhitelisted[_investigator], "Already whitelisted");
-        require(investigators[_investigator].department == dept, "Not in your department");
+        if (!(dept != Department.None)) revert E_NoDeptAdmin();
+        if (!(isWhitelisted[msg.sender])) revert E_AdminSuspended();
+        if (!(!isWhitelisted[_investigator])) revert E_AlreadyListed();
+        if (!(investigators[_investigator].department == dept)) revert E_WrongDept();
 
         isWhitelisted[_investigator] = true;
         investigators[_investigator].isWhitelisted = true;
@@ -650,8 +707,8 @@ contract ForensicRegistry {
     }
 
     function transferChief(address _newChief) public onlyChief {
-        require(_newChief != address(0), "Invalid address");
-        require(_newChief != chief, "Same as current chief");
+        if (!(_newChief != address(0))) revert E_BadAddress();
+        if (!(_newChief != chief)) revert E_SameAsChief();
 
         address previousChief = chief;
         _installNewChief(previousChief, _newChief);
@@ -677,8 +734,8 @@ contract ForensicRegistry {
     /// documented limitation (see thesis security analysis), not solved
     /// by this contract.
     function appointChiefJustice(address _judge) public onlyChief {
-        require(_judge != address(0), "Invalid address");
-        require(isJudge[_judge], "Must already be a judge");
+        if (!(_judge != address(0))) revert E_BadAddress();
+        if (!(isJudge[_judge])) revert E_MustBeJudge();
 
         address previous = chiefJustice;
         chiefJustice = _judge;
@@ -692,13 +749,10 @@ contract ForensicRegistry {
     /// (closes the obvious self-preservation loophole of a corrupt Chief
     /// adding themselves to the quorum that is meant to check them).
     function addGuardian(address _guardian) public onlyChief {
-        require(_guardian != address(0), "Invalid address");
-        require(_guardian != chief, "Chief cannot be a guardian");
-        require(!isGuardian[_guardian], "Already a guardian");
-        require(
-            departmentAdminOf[_guardian] != Department.None || _guardian == chiefJustice,
-            "Must be dept admin or chief justice"
-        );
+        if (!(_guardian != address(0))) revert E_BadAddress();
+        if (!(_guardian != chief)) revert E_ChiefNoGuardian();
+        if (!(!isGuardian[_guardian])) revert E_IsGuardian();
+        if (!(departmentAdminOf[_guardian] != Department.None || _guardian == chiefJustice)) revert E_MustBeDeptAdminOrChiefJustice();
 
         isGuardian[_guardian] = true;
         guardianCount++;
@@ -707,7 +761,7 @@ contract ForensicRegistry {
     }
 
     function removeGuardian(address _guardian) public onlyChief {
-        require(isGuardian[_guardian], "Not a guardian");
+        if (!(isGuardian[_guardian])) revert E_NotAGuardian();
 
         isGuardian[_guardian] = false;
         guardianCount--;
@@ -721,8 +775,8 @@ contract ForensicRegistry {
     /// leftover approvals from an earlier round. The proposer's own
     /// approval is counted immediately.
     function proposeChiefRotation(address _newChief) public onlyGuardian {
-        require(_newChief != address(0), "Invalid address");
-        require(_newChief != chief, "Same as current chief");
+        if (!(_newChief != address(0))) revert E_BadAddress();
+        if (!(_newChief != chief)) revert E_SameAsChief();
 
         chiefProposalId++;
         proposedChief = _newChief;
@@ -738,12 +792,12 @@ contract ForensicRegistry {
     /// guardians have approved - no separate "execute" call needed, so
     /// there's no window where quorum is reached but nothing happens yet.
     function approveChiefRotation() public onlyGuardian {
-        require(proposedChief != address(0), "No active proposal");
+        if (!(proposedChief != address(0))) revert E_NoProposal();
         _approveCurrentProposal();
     }
 
     function _approveCurrentProposal() private {
-        require(!_hasApprovedProposal[chiefProposalId][msg.sender], "Already approved");
+        if (!(!_hasApprovedProposal[chiefProposalId][msg.sender])) revert E_AlreadyApproved();
 
         _hasApprovedProposal[chiefProposalId][msg.sender] = true;
         proposalApprovals++;
@@ -767,7 +821,7 @@ contract ForensicRegistry {
     /// Any single guardian may cancel (a lower bar than proposing/approving
     /// is intentional - it should be easy to back out of a bad proposal).
     function cancelChiefRotationProposal() public onlyGuardian {
-        require(proposedChief != address(0), "No active proposal");
+        if (!(proposedChief != address(0))) revert E_NoProposal();
 
         address cancelled = proposedChief;
         proposedChief = address(0);
@@ -793,9 +847,9 @@ contract ForensicRegistry {
     /// @dev Whitelist a judge account. Judges never touch custody or
     /// evidence hashes - only legal status.
     function whitelistJudge(address _judge, string memory _name) public onlyChief {
-        require(_judge != address(0), "Invalid address");
-        require(bytes(_name).length > 0, "Name cannot be empty");
-        require(!isJudge[_judge], "Already a judge");
+        if (!(_judge != address(0))) revert E_BadAddress();
+        if (!(bytes(_name).length > 0)) revert E_EmptyName();
+        if (!(!isJudge[_judge])) revert E_AlreadyAJudge();
 
         isJudge[_judge] = true;
         judgeCount++;
@@ -805,7 +859,7 @@ contract ForensicRegistry {
 
     /// @dev Remove a judge account.
     function removeJudge(address _judge) public onlyChief {
-        require(isJudge[_judge], "Not a judge");
+        if (!(isJudge[_judge])) revert E_NotAJudge();
 
         isJudge[_judge] = false;
         judgeCount--;
@@ -819,13 +873,13 @@ contract ForensicRegistry {
     /// workflow, and does NOT decrement judgeCount, so a suspended
     /// judge's prior tenure isn't lost from that running total.
     function suspendJudge(address _judge) public onlyChief {
-        require(isJudge[_judge], "Not currently a judge");
+        if (!(isJudge[_judge])) revert E_NotAJudge();
         isJudge[_judge] = false;
         emit JudgeSuspended(_judge, block.timestamp);
     }
 
     function reinstateJudge(address _judge) public onlyChief {
-        require(!isJudge[_judge], "Already a judge");
+        if (!(!isJudge[_judge])) revert E_AlreadyAJudge();
         isJudge[_judge] = true;
         emit JudgeReinstated(_judge, block.timestamp);
     }
@@ -863,7 +917,7 @@ contract ForensicRegistry {
     }
 
     /// @notice Maps evidence ID to all flags raised against it
-    mapping(uint256 => EvidenceFlag[]) public evidenceFlags;
+    mapping(uint256 => EvidenceFlag[]) private evidenceFlags;
 
     /// @dev Flag a piece of evidence with a dispute reason. Callable by
     /// any whitelisted investigator, any judge, or the Chief.
@@ -871,11 +925,8 @@ contract ForensicRegistry {
         public
         evidenceExists(_evidenceId)
     {
-        require(
-            isWhitelisted[msg.sender] || isJudge[msg.sender] || msg.sender == chief,
-            "Not authorized to flag evidence"
-        );
-        require(bytes(_reason).length > 0, "Reason cannot be empty");
+        if (!(isWhitelisted[msg.sender] || isJudge[msg.sender] || msg.sender == chief)) revert E_NotAuthorizedToFlagEvidence();
+        if (!(bytes(_reason).length > 0)) revert E_EmptyReason();
 
         evidenceFlags[_evidenceId].push(EvidenceFlag({
             flaggedBy: msg.sender,
@@ -891,8 +942,69 @@ contract ForensicRegistry {
         return evidenceFlags[_evidenceId];
     }
 
-    function getFlagCount(uint256 _evidenceId) public view evidenceExists(_evidenceId) returns (uint256) {
-        return evidenceFlags[_evidenceId].length;
+    // ============ Forensic Lab Analysis Reports ============
+    //
+    // Answers the missing piece from the Semester 8 plan: the Forensic
+    // Lab works on a COPY of evidence and submits findings, but never
+    // takes legal custody of the original (custody stays with
+    // Police/Court throughout). Previously there was no on-chain way to
+    // link a lab's analysis output back to the evidence item without
+    // routing it through the custody-transfer mechanism, which would
+    // have incorrectly made the lab a custodian of record. This section
+    // is purely additive - it never touches evidenceRegistry, custody,
+    // or legalStatus.
+
+    /**
+     * @dev A single analysis report submitted by a Forensic Lab analyst
+     * against a piece of evidence.
+     * @param analyst Address of the ForensicLab investigator who submitted it
+     * @param reportCID IPFS CID of the (encrypted) report document
+     * @param findings Short free-text summary of findings, stored on-chain
+     * for quick reference without needing to fetch the full IPFS document
+     * @param timestamp When the report was submitted
+     */
+    struct AnalysisReport {
+        address analyst;
+        string reportCID;
+        string findings;
+        uint256 timestamp;
+    }
+
+    /// @notice Maps evidence ID to all analysis reports submitted against it
+    mapping(uint256 => AnalysisReport[]) private analysisReports;
+
+    /**
+     * @dev Submit a forensic analysis report linked to a piece of
+     * evidence. Callable ONLY by a whitelisted investigator whose
+     * department is ForensicLab - this does NOT grant or require
+     * custody, and does not change the evidence's custodian, hash, CID,
+     * or legal status in any way. A lab can submit reports against
+     * evidence it has never held custody of.
+     * @param _evidenceId ID of the evidence being analyzed
+     * @param _reportCID IPFS CID of the (encrypted) report document
+     * @param _findings Short on-chain findings summary
+     */
+    function submitAnalysisReport(
+        uint256 _evidenceId,
+        string memory _reportCID,
+        string memory _findings
+    ) public onlyWhitelisted evidenceExists(_evidenceId) {
+        if (!(investigators[msg.sender].department == Department.ForensicLab)) revert E_OnlyForensicLabInvestigatorsCanSubmitAnalysisReports();
+        if (!(bytes(_reportCID).length > 0)) revert E_NoReportCid();
+
+        analysisReports[_evidenceId].push(AnalysisReport({
+            analyst: msg.sender,
+            reportCID: _reportCID,
+            findings: _findings,
+            timestamp: block.timestamp
+        }));
+
+        emit AnalysisReportSubmitted(_evidenceId, msg.sender, _reportCID, block.timestamp);
+    }
+
+    /// @dev Get all analysis reports submitted against a piece of evidence.
+    function getAnalysisReports(uint256 _evidenceId) public view evidenceExists(_evidenceId) returns (AnalysisReport[] memory) {
+        return analysisReports[_evidenceId];
     }
     
     // ============ Evidence Management ============
@@ -902,9 +1014,9 @@ contract ForensicRegistry {
         string memory _fileHash,
         string memory _ipfsCID
     ) public onlyWhitelisted returns (uint256) {
-        require(bytes(_caseId).length > 0, "Case ID cannot be empty");
-        require(bytes(_fileHash).length > 0, "File hash cannot be empty");
-        require(bytes(_ipfsCID).length > 0, "IPFS CID cannot be empty");
+        if (!(bytes(_caseId).length > 0)) revert E_EmptyCaseId();
+        if (!(bytes(_fileHash).length > 0)) revert E_NoFileHash();
+        if (!(bytes(_ipfsCID).length > 0)) revert E_EmptyCid();
         
         evidenceCount++;
         
@@ -957,9 +1069,9 @@ contract ForensicRegistry {
         address _to,
         string memory _reason
     ) public onlyWhitelisted evidenceExists(_evidenceId) onlyCustodian(_evidenceId) {
-        require(isWhitelisted[_to], "Recipient not whitelisted");
-        require(_to != msg.sender, "Cannot transfer to self");
-        require(!pendingTransfers[_evidenceId].exists, "Transfer already pending");
+        if (!(isWhitelisted[_to])) revert E_BadRecipient();
+        if (!(_to != msg.sender)) revert E_NoSelfXfer();
+        if (!(!pendingTransfers[_evidenceId].exists)) revert E_PendingXfer();
 
         pendingTransfers[_evidenceId] = PendingTransfer({
             from: msg.sender,
@@ -988,15 +1100,15 @@ contract ForensicRegistry {
         evidenceExists(_evidenceId)
     {
         PendingTransfer memory pt = pendingTransfers[_evidenceId];
-        require(pt.exists, "No pending transfer");
-        require(msg.sender == pt.to, "Only recipient can accept");
+        if (!(pt.exists)) revert E_NoTransfer();
+        if (!(msg.sender == pt.to)) revert E_NotRecipient();
 
         Evidence storage evidence = evidenceRegistry[_evidenceId];
 
         // Defensive: custody should still be with pt.from since only the
         // custodian could have initiated it and currentCustodian doesn't
         // change until acceptance - but re-check rather than assume.
-        require(evidence.currentCustodian == pt.from, "Custodian changed unexpectedly");
+        if (!(evidence.currentCustodian == pt.from)) revert E_BadCustodian();
 
         custodyHistory[_evidenceId].push(CustodyTransfer({
             evidenceId: _evidenceId,
@@ -1025,8 +1137,8 @@ contract ForensicRegistry {
         evidenceExists(_evidenceId)
     {
         PendingTransfer memory pt = pendingTransfers[_evidenceId];
-        require(pt.exists, "No pending transfer");
-        require(msg.sender == pt.to, "Only recipient can reject");
+        if (!(pt.exists)) revert E_NoTransfer();
+        if (!(msg.sender == pt.to)) revert E_NotRecipient();
 
         _clearPendingTransfer(_evidenceId, pt, msg.sender);
     }
@@ -1042,8 +1154,8 @@ contract ForensicRegistry {
         evidenceExists(_evidenceId)
     {
         PendingTransfer memory pt = pendingTransfers[_evidenceId];
-        require(pt.exists, "No pending transfer");
-        require(msg.sender == pt.from, "Only initiator can cancel");
+        if (!(pt.exists)) revert E_NoTransfer();
+        if (!(msg.sender == pt.from)) revert E_NotInitiator();
 
         _clearPendingTransfer(_evidenceId, pt, msg.sender);
     }
@@ -1099,10 +1211,6 @@ contract ForensicRegistry {
         return caseEvidence[_caseId];
     }
     
-    function getCustodyTransferCount(uint256 _evidenceId) public view evidenceExists(_evidenceId) returns (uint256) {
-        return custodyHistory[_evidenceId].length;
-    }
-    
     function verifyEvidenceHash(uint256 _evidenceId, string memory _fileHash) 
         public 
         view 
@@ -1113,7 +1221,7 @@ contract ForensicRegistry {
     }
     
     function getEvidenceList(uint256 _start, uint256 _limit) public view returns (uint256[] memory) {
-        require(_start > 0 && _start <= evidenceCount, "Invalid start index");
+        if (!(_start > 0 && _start <= evidenceCount)) revert E_BadIndex();
         
         uint256 end = _start + _limit - 1;
         if (end > evidenceCount) {

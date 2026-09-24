@@ -138,7 +138,7 @@ def evidence_list():
 
         caps = get_capabilities(connector, current_user.eth_address)
         is_registrar = getattr(current_user, 'role_label', '') in ('Court Registrar', 'Registrar')
-        is_privileged = caps.get('is_chief') or caps.get('is_judge') or caps.get('is_chief_justice') or caps.get('admin_department') or is_registrar
+        is_privileged = caps.get('is_chief') or caps.get('is_chief_justice') or getattr(current_user, 'role_label', '') in ('Chief Justice', 'Chief')
 
         for eid in sorted(ids, reverse=True):
             try:
@@ -152,13 +152,23 @@ def evidence_list():
                 elif ev['uploader'].lower() == current_user.eth_address.lower() or ev['current_custodian'].lower() == current_user.eth_address.lower():
                     items.append(ev)
                 else:
-                    # Also show if there is an incoming custody transfer waiting for current user
+                    # Also show if incoming transfer OR user is in custody history
+                    matched = False
                     try:
                         pt = connector.get_pending_transfer(eid)
                         if pt and pt.get('to', '').lower() == current_user.eth_address.lower():
                             items.append(ev)
+                            matched = True
                     except Exception:
                         pass
+                    if not matched:
+                        try:
+                            for h in connector.get_custody_history(eid):
+                                if h.get('from', '').lower() == current_user.eth_address.lower() or h.get('to', '').lower() == current_user.eth_address.lower():
+                                    items.append(ev)
+                                    break
+                        except Exception:
+                            pass
             except Exception:
                 continue
     except Exception as e:

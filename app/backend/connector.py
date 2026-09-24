@@ -10,6 +10,7 @@ Version: 1.2.1 (Geth v1.13 / Web3 v6/v7 compatible)
 
 import json
 import os
+import re
 import time
 from typing import Optional, Dict, Any, List, Tuple
 from pathlib import Path
@@ -330,6 +331,36 @@ class BlockchainConnector:
             revert_reason=revert_reason
         )
 
+    def _get_error_selector_map(self) -> Dict[str, str]:
+        """
+        Build (and cache) a {4-byte selector: human-readable name} map from
+        this contract's ABI custom error definitions. Needed because the
+        contract was converted from require(cond, "string") reverts to
+        custom errors (error E_WrongDept(); etc.) to fit under the EIP-170
+        size limit - custom errors revert as just a 4-byte selector, with
+        no string message, so decoding one back to something readable
+        requires matching it against the ABI's error entries ourselves.
+        """
+        if getattr(self, '_error_selector_cache', None) is not None:
+            return self._error_selector_cache
+
+        from web3 import Web3
+        selector_map = {}
+        for entry in (self._abi or []):
+            if entry.get('type') != 'error':
+                continue
+            name = entry.get('name', '')
+            types = ','.join(i.get('type', '') for i in entry.get('inputs', []))
+            signature = f"{name}({types})"
+            selector = Web3.keccak(text=signature)[:4].hex()
+            # Turn "E_WrongDept" into "Wrong dept" for readability
+            readable = name[2:] if name.startswith('E_') else name
+            readable = re.sub(r'(?<!^)(?=[A-Z])', ' ', readable).strip()
+            selector_map[selector] = readable or name
+
+        self._error_selector_cache = selector_map
+        return selector_map
+
     def _extract_revert_reason(self, fn, tx: dict, block_number: int) -> str:
         w3 = self._get_web3()
         call_tx = {k: v for k, v in tx.items() if k in ('from', 'to', 'data', 'value', 'gas')}
@@ -343,6 +374,14 @@ class BlockchainConnector:
                 reason = reason.split("', '0x", 1)[0]
                 reason = reason.split('", "0x', 1)[0]
                 return reason.strip().strip("'\"()")
+
+            selector_match = re.search(r'0x([0-9a-fA-F]{8})\b', msg)
+            if selector_match:
+                selector = '0x' + selector_match.group(1).lower()
+                readable = self._get_error_selector_map().get(selector)
+                if readable:
+                    return readable
+
             return msg
 
     # ============ Smart Contract Functions ============
@@ -637,6 +676,41 @@ class BlockchainConnector:
         return [
             {'flagged_by': f[0], 'reason': f[1], 'timestamp': f[2]}
             for f in flags
+        ]
+
+    # ---- Forensic Lab analysis reports ----
+    # Purely additive - never touches custody, hash, CID, or legal status.
+    # Callable only by whitelisted investigators whose department is
+    # ForensicLab (enforced on-chain in submitAnalysisReport's require).
+
+    def submit_analysis_report(
+        self, evidence_id: int, report_cid: str, findings: str, gas_limit: int = 300000
+    ) -> TransactionReceipt:
+        """
+        Link a forensic analysis report (IPFS CID + short findings
+        summary) to a piece of evidence. Does NOT require or grant
+        custody - a lab can report on evidence it has never held.
+        """
+        try:
+            est = self._contract.functions.submitAnalysisReport(
+                evidence_id, report_cid, findings
+            ).estimate_gas({'from': self._account.address})
+            gas_limit = max(int(est * 1.35), gas_limit)
+        except Exception:
+            pass
+        return self._build_and_send(
+            self._contract.functions.submitAnalysisReport(evidence_id, report_cid, findings),
+            gas_limit
+        )
+
+    def get_analysis_reports(self, evidence_id: int) -> List[Dict[str, Any]]:
+        """Get all forensic analysis reports submitted against a piece of evidence."""
+        if self._contract is None:
+            raise ValueError("Contract not loaded. Call load_contract() first.")
+        reports = self._retry_rpc(lambda: self._contract.functions.getAnalysisReports(evidence_id).call())
+        return [
+            {'analyst': r[0], 'report_cid': r[1], 'findings': r[2], 'timestamp': r[3]}
+            for r in reports
         ]
 
     def check_authorization(self, address: str) -> bool:

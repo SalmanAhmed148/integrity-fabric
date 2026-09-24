@@ -134,3 +134,14 @@ geth-data/
 ipfs-data/
 logs/
 retrieved/
+.env
+personal-keystores/
+keystores/
+geth-data/
+ipfs-data/
+portal_users.db
+portal_users.db.backup
+retrieved/
+__pycache__/
+*.pyc
+venv/

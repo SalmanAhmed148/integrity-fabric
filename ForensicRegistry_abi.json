@@ -5,6 +5,247 @@
     "type": "constructor"
   },
   {
+    "inputs": [],
+    "name": "E_AdminNotListed",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_AdminSuspended",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_AlreadyAJudge",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_AlreadyApproved",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_AlreadyListed",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_BadAddress",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_BadCustodian",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_BadDepartment",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_BadIndex",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_BadRecipient",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_ChiefNoGuardian",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_EmptyCaseId",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_EmptyCid",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_EmptyName",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_EmptyReason",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_IsGuardian",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_MustBeDeptAdminOrChiefJustice",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_MustBeJudge",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_NoDeptAdmin",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_NoEvidence",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_NoFileHash",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_NoPriorRecord",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_NoProposal",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_NoRemoveChief",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_NoReportCid",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_NoSelfXfer",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_NoTransfer",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_NotAGuardian",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_NotAJudge",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_NotAuthorized",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_NotAuthorizedToFlagEvidence",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_NotInitiator",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_NotRecipient",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_NotWhitelisted",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_OnlyChief",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_OnlyChiefOrJudge",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_OnlyCustodianCanDoThis",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_OnlyForensicLabInvestigatorsCanSubmitAnalysisReports",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_PendingXfer",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_SameAsChief",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_UseTransferchief",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "E_WrongDept",
+    "type": "error"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "evidenceId",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "analyst",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "string",
+        "name": "reportCID",
+        "type": "string"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "timestamp",
+        "type": "uint256"
+      }
+    ],
+    "name": "AnalysisReportSubmitted",
+    "type": "event"
+  },
+  {
     "anonymous": false,
     "inputs": [
       {
@@ -806,30 +1047,6 @@
   {
     "inputs": [
       {
-        "internalType": "string",
-        "name": "",
-        "type": "string"
-      },
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "name": "caseEvidence",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
         "internalType": "address",
         "name": "_address",
         "type": "address"
@@ -888,50 +1105,6 @@
   {
     "inputs": [
       {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "name": "custodyHistory",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "evidenceId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
-      },
-      {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
-      },
-      {
-        "internalType": "uint256",
-        "name": "timestamp",
-        "type": "uint256"
-      },
-      {
-        "internalType": "string",
-        "name": "reason",
-        "type": "string"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
         "internalType": "address",
         "name": "",
         "type": "address"
@@ -965,94 +1138,6 @@
     "inputs": [
       {
         "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "name": "evidenceFlags",
-    "outputs": [
-      {
-        "internalType": "address",
-        "name": "flaggedBy",
-        "type": "address"
-      },
-      {
-        "internalType": "string",
-        "name": "reason",
-        "type": "string"
-      },
-      {
-        "internalType": "uint256",
-        "name": "timestamp",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "name": "evidenceRegistry",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "id",
-        "type": "uint256"
-      },
-      {
-        "internalType": "string",
-        "name": "caseId",
-        "type": "string"
-      },
-      {
-        "internalType": "string",
-        "name": "fileHash",
-        "type": "string"
-      },
-      {
-        "internalType": "string",
-        "name": "ipfsCID",
-        "type": "string"
-      },
-      {
-        "internalType": "address",
-        "name": "uploader",
-        "type": "address"
-      },
-      {
-        "internalType": "uint256",
-        "name": "timestamp",
-        "type": "uint256"
-      },
-      {
-        "internalType": "string",
-        "name": "status",
-        "type": "string"
-      },
-      {
-        "internalType": "address",
-        "name": "currentCustodian",
-        "type": "address"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
         "name": "_evidenceId",
         "type": "uint256"
       },
@@ -1065,6 +1150,47 @@
     "name": "flagEvidence",
     "outputs": [],
     "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_evidenceId",
+        "type": "uint256"
+      }
+    ],
+    "name": "getAnalysisReports",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "address",
+            "name": "analyst",
+            "type": "address"
+          },
+          {
+            "internalType": "string",
+            "name": "reportCID",
+            "type": "string"
+          },
+          {
+            "internalType": "string",
+            "name": "findings",
+            "type": "string"
+          },
+          {
+            "internalType": "uint256",
+            "name": "timestamp",
+            "type": "uint256"
+          }
+        ],
+        "internalType": "struct ForensicRegistry.AnalysisReport[]",
+        "name": "",
+        "type": "tuple[]"
+      }
+    ],
+    "stateMutability": "view",
     "type": "function"
   },
   {
@@ -1163,25 +1289,6 @@
         "type": "uint256"
       }
     ],
-    "name": "getCustodyTransferCount",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_evidenceId",
-        "type": "uint256"
-      }
-    ],
     "name": "getEvidence",
     "outputs": [
       {
@@ -1254,25 +1361,6 @@
         "internalType": "uint256[]",
         "name": "",
         "type": "uint256[]"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_evidenceId",
-        "type": "uint256"
-      }
-    ],
-    "name": "getFlagCount",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
       }
     ],
     "stateMutability": "view",
@@ -1492,55 +1580,6 @@
         "type": "address"
       }
     ],
-    "name": "investigators",
-    "outputs": [
-      {
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      },
-      {
-        "internalType": "string",
-        "name": "name",
-        "type": "string"
-      },
-      {
-        "internalType": "string",
-        "name": "role",
-        "type": "string"
-      },
-      {
-        "internalType": "string",
-        "name": "badgeId",
-        "type": "string"
-      },
-      {
-        "internalType": "bool",
-        "name": "isWhitelisted",
-        "type": "bool"
-      },
-      {
-        "internalType": "uint256",
-        "name": "registeredAt",
-        "type": "uint256"
-      },
-      {
-        "internalType": "enum ForensicRegistry.Department",
-        "name": "department",
-        "type": "uint8"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
-    ],
     "name": "isGuardian",
     "outputs": [
       {
@@ -1598,64 +1637,6 @@
         "internalType": "uint256",
         "name": "",
         "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "name": "legalStatus",
-    "outputs": [
-      {
-        "internalType": "enum ForensicRegistry.LegalStatus",
-        "name": "",
-        "type": "uint8"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "name": "pendingTransfers",
-    "outputs": [
-      {
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
-      },
-      {
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
-      },
-      {
-        "internalType": "string",
-        "name": "reason",
-        "type": "string"
-      },
-      {
-        "internalType": "uint256",
-        "name": "initiatedAt",
-        "type": "uint256"
-      },
-      {
-        "internalType": "bool",
-        "name": "exists",
-        "type": "bool"
       }
     ],
     "stateMutability": "view",
@@ -1813,6 +1794,29 @@
       }
     ],
     "name": "revokeDepartmentAdmin",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_evidenceId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "string",
+        "name": "_reportCID",
+        "type": "string"
+      },
+      {
+        "internalType": "string",
+        "name": "_findings",
+        "type": "string"
+      }
+    ],
+    "name": "submitAnalysisReport",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
