@@ -4,198 +4,347 @@
 
 <div class="page-header">
   <div>
-    <span class="eyebrow">
-      <a href="{{ url_for('portal.case_report', case_id=evidence.case_id) }}" style="color: inherit; text-decoration: underline;">
-        Case {{ evidence.case_id }}
-      </a>
-    </span>
-    <h1>Evidence #{{ evidence.id }}</h1>
+    <span class="eyebrow">Evidence Record</span>
+    <h1>Exhibit #{{ evidence.id }}</h1>
+    <p class="muted">Case: <code>{{ evidence.case_id }}</code></p>
   </div>
-  {% if evidence.status == 'TransferPending' %}
-    <span style="background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">TRANSFER PENDING</span>
-  {% elif (legal_status|upper) in ['LEGALLYSUPPRESSED', 'SUPPRESSED'] %}
-    <span style="background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">LEGALLY SUPPRESSED</span>
-  {% elif (legal_status|upper) in ['CASECLOSED', 'CLOSED'] %}
-    <span style="background: rgba(148, 163, 184, 0.15); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">CASE CLOSED</span>
-  {% elif (legal_status|upper) in ['SUBMITTEDTOCOURT', 'SUBMITTED'] %}
-    <span style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">SUBMITTED TO COURT</span>
-  {% else %}
-    <span style="background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">ACTIVE</span>
-  {% endif %}
-</div>
-
-<p style="margin-top:-0.75rem; margin-bottom:1.5rem;">
-  <a href="{{ url_for('portal.public_verify', evidence_id=evidence.id) }}" target="_blank" style="font-size:0.85rem;">
-    Open Public Verification for Evidence #{{ evidence.id }} ↗
-  </a>
-</p>
-
-<div class="grid-2">
-  <div class="card">
-    <div class="card-title">Record Details</div>
-    <dl class="kv">
-      <dt>File Hash (SHA-256)</dt><dd class="hash">{{ evidence.file_hash }}</dd>
-      <dt>IPFS CID</dt><dd class="hash">{{ evidence.ipfs_cid }}</dd>
-      <dt>Uploader</dt><dd class="addr">{{ evidence.uploader }}</dd>
-      <dt>Current Custodian</dt><dd class="addr">{{ evidence.current_custodian }}</dd>
-      <dt>Recorded At</dt><dd>{{ evidence.timestamp }}</dd>
-      {% if legal_status %}
-        <dt>Legal Status</dt><dd><span class="chip chip-neutral">{{ legal_status }}</span></dd>
-      {% endif %}
-    </dl>
-    {% if is_current_custodian or (evidence.uploader|lower == current_user.eth_address|lower) or (caps and caps.is_chief) %}
-    <div style="margin-top: 1.25rem;">
-      <a href="{{ url_for('portal.download_evidence', evidence_id=evidence.id) }}" class="btn btn-outline" style="display: inline-block; padding: 0.5rem 1rem;">
-        ⬇ Download Forensic Working Copy (Decrypted)
-      </a>
-    </div>
-    {% endif %}
-  </div>
-
-  <div class="card">
-    <div class="card-title">Custody Action</div>
-
-    {% if pending %}
-      <p class="muted" style="font-size:0.85rem;">
-        Transfer pending since {{ pending.initiated_at }}<br>
-        From <span class="addr">{{ pending.from }}</span> to <span class="addr">{{ pending.to }}</span><br>
-        Reason: {{ pending.reason }}
-      </p>
-      {% if is_pending_recipient %}
-        <div class="btn-row">
-          <form method="POST" action="{{ url_for('portal.accept_transfer', evidence_id=evidence.id) }}">
-            <button type="submit" class="btn btn-success">Accept Custody</button>
-          </form>
-          <form method="POST" action="{{ url_for('portal.reject_transfer', evidence_id=evidence.id) }}">
-            <button type="submit" class="btn btn-danger">Reject</button>
-          </form>
-        </div>
-      {% elif is_pending_sender %}
-        <form method="POST" action="{{ url_for('portal.cancel_transfer', evidence_id=evidence.id) }}">
-          <button type="submit" class="btn btn-outline">Cancel Transfer</button>
-        </form>
+  <div class="flex gap-2">
+    {% if legal_status %}
+      {% if legal_status == 'Active' %}
+        <span class="chip chip-active">{{ legal_status }}</span>
+      {% elif legal_status == 'SubmittedToCourt' %}
+        <span class="chip chip-pending">{{ legal_status }}</span>
+      {% elif legal_status == 'LegallySuppressed' %}
+        <span class="chip chip-danger">{{ legal_status }}</span>
+      {% elif legal_status == 'CaseClosed' %}
+        <span class="chip chip-neutral">{{ legal_status }}</span>
       {% else %}
-        <p class="muted" style="font-size:0.82rem;">Awaiting action from the sender or recipient.</p>
+        <span class="chip chip-neutral">{{ legal_status }}</span>
       {% endif %}
-
-    {% elif is_current_custodian %}
-      <form method="POST" action="{{ url_for('portal.initiate_transfer', evidence_id=evidence.id) }}">
-        <div class="field">
-          <label for="to_address">Transfer to (address)</label>
-          <input type="text" id="to_address" name="to_address" placeholder="0x..." required>
-        </div>
-        <div class="field">
-          <label for="reason">Reason</label>
-          <textarea id="reason" name="reason" placeholder="e.g. Forwarded for forensic analysis" required></textarea>
-        </div>
-        <button type="submit" class="btn">Initiate Transfer</button>
-      </form>
-    {% else %}
-      <p class="muted" style="font-size:0.85rem;">
-        You are not the current custodian of this evidence, so you cannot
-        initiate a transfer.
-      </p>
+    {% endif %}
+    {% if evidence.status %}
+      <span class="chip chip-neutral">{{ evidence.status }}</span>
     {% endif %}
   </div>
 </div>
 
-<div class="card">
-  <div class="card-title">Chain of Custody</div>
-  {% if history %}
-    <ul class="timeline">
-      {% for h in history %}
-      <li>
-        <div class="t-when">{{ h.timestamp }}</div>
-        <div class="t-what">
-          <span class="addr">{{ h.from[:10] }}&hellip;</span> &rarr; <span class="addr">{{ h.to[:10] }}&hellip;</span><br>
-          <span class="muted">{{ h.reason }}</span>
+<!-- Access Control Banner -->
+{% if is_privileged_viewer and not is_current_custodian %}
+<div class="alert alert-info">
+  <div class="alert-title">👁 Inspection Mode</div>
+  <p style="margin: 0;">You are viewing this evidence as <strong>{{ 'Chief Justice' if is_chief_justice else 'Chief' }}</strong>. You have read-only access to metadata. Custody actions require active custody assignment.</p>
+</div>
+{% elif is_former_custodian and not is_current_custodian %}
+<div class="alert alert-warning">
+  <div class="alert-title">📋 Former Custodian</div>
+  <p style="margin: 0;">You previously held custody of this evidence. You have read-only access to current status.</p>
+</div>
+{% endif %}
+
+<div class="grid grid-2">
+  <!-- Left Column: Details & Actions -->
+  <div>
+    <!-- Evidence Details -->
+    <div class="card">
+      <div class="card-header">
+        <span>📄</span> Evidence Details
+      </div>
+      <div class="card-body">
+        <dl style="display: grid; gap: 1rem; margin: 0;">
+          <div>
+            <dt style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem;">File Hash (SHA-256)</dt>
+            <dd class="hash" style="margin: 0;">{{ evidence.file_hash }}</dd>
+          </div>
+          <div>
+            <dt style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem;">IPFS Content ID</dt>
+            <dd class="addr" style="margin: 0;">{{ evidence.ipfs_cid if evidence.ipfs_cid else 'N/A' }}</dd>
+          </div>
+          <div class="grid grid-2" style="gap: 1rem;">
+            <div>
+              <dt style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem;">Uploader</dt>
+              <dd class="addr" style="margin: 0;">{{ evidence.uploader }}</dd>
+            </div>
+            <div>
+              <dt style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem;">Current Custodian</dt>
+              <dd class="addr" style="margin: 0;">
+                {{ evidence.current_custodian }}
+                {% if is_current_custodian %}
+                <span class="chip chip-active" style="margin-left: 0.5rem; font-size: 0.625rem;">You</span>
+                {% endif %}
+              </dd>
+            </div>
+          </div>
+          <div class="grid grid-2" style="gap: 1rem;">
+            <div>
+              <dt style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem;">Timestamp</dt>
+              <dd style="margin: 0;">{{ evidence.timestamp }}</dd>
+            </div>
+            <div>
+              <dt style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem;">Access Level</dt>
+              <dd style="margin: 0;"><span class="chip chip-neutral" style="font-size: 0.625rem;">{{ access_reason }}</span></dd>
+            </div>
+          </div>
+        </dl>
+      </div>
+    </div>
+
+    <!-- Actions Card -->
+    <div class="card">
+      <div class="card-header">
+        <span>⚡</span> Actions
+      </div>
+      <div class="card-body">
+        <!-- Pending Transfer -->
+        {% if pending %}
+        <div class="alert alert-warning" style="margin-bottom: 1rem;">
+          <div class="alert-title">⏳ Pending Transfer</div>
+          <div style="font-size: 0.875rem;">
+            <div><strong>From:</strong> <span class="addr">{{ pending.from[:16] }}...</span></div>
+            <div><strong>To:</strong> <span class="addr">{{ pending.to[:16] }}...</span></div>
+            <div><strong>Reason:</strong> {{ pending.reason }}</div>
+          </div>
+          <div class="btn-row" style="margin-top: 0.75rem;">
+            {% if is_pending_recipient and not is_chief_justice %}
+            <form method="POST" action="{{ url_for('portal.accept_transfer', evidence_id=evidence.id) }}" style="display:inline;">
+              <button type="submit" class="btn btn-sm btn-success">Accept Custody</button>
+            </form>
+            <form method="POST" action="{{ url_for('portal.reject_transfer', evidence_id=evidence.id) }}" style="display:inline;">
+              <button type="submit" class="btn btn-sm btn-danger">Reject</button>
+            </form>
+            {% elif is_pending_recipient and is_chief_justice %}
+            <p style="font-size: 0.8125rem; color: var(--warning); margin: 0;">Chief Justice cannot accept evidence custody. This is a supervisory role only.</p>
+            {% elif is_pending_sender %}
+            <form method="POST" action="{{ url_for('portal.cancel_transfer', evidence_id=evidence.id) }}">
+              <button type="submit" class="btn btn-sm btn-outline">Cancel Transfer</button>
+            </form>
+            {% endif %}
+          </div>
         </div>
-      </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p class="muted">No completed transfers yet — still with the original uploader.</p>
-  {% endif %}
-</div>
+        {% endif %}
 
-<div class="card">
-  <div class="card-title">Dispute Flags {% if flags %}({{ flags|length }}){% endif %}</div>
-  {% if flags %}
-    <ul class="timeline">
-      {% for f in flags %}
-      <li>
-        <div class="t-when">{{ f.timestamp }} &mdash; flagged by <span class="addr">{{ f.flagged_by[:10] }}&hellip;</span></div>
-        <div class="t-what">{{ f.reason }}</div>
-      </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p class="muted">No disputes raised against this evidence.</p>
-  {% endif %}
+        <!-- Transfer Form (Current Custodian) -->
+        {% if is_current_custodian and not pending %}
+        <form method="POST" action="{{ url_for('portal.initiate_transfer', evidence_id=evidence.id) }}" style="margin-bottom: 1.5rem;">
+          <div class="form-group">
+            <label class="form-label">Transfer Custody To</label>
+            <input type="text" name="to_address" class="form-input" placeholder="0x..." required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Reason</label>
+            <input type="text" name="reason" class="form-input" placeholder="Reason for transfer">
+          </div>
+          <button type="submit" class="btn btn-primary">Initiate Transfer</button>
+        </form>
+        {% endif %}
 
-  <form method="POST" action="{{ url_for('portal.flag_evidence', evidence_id=evidence.id) }}" style="margin-top:1rem; border-top:1px solid var(--rule); padding-top:1rem;">
-    <div class="field">
-      <label for="flag_reason">Raise a dispute</label>
-      <textarea id="flag_reason" name="reason" placeholder="State the concern. This is permanent and does not alter the record."></textarea>
-    </div>
-    <button type="submit" class="btn btn-outline btn-sm">Flag This Evidence</button>
-  </form>
-</div>
+        <!-- Forensic Analyst: Submit Analysis -->
+        {% if is_current_custodian and is_forensic_analyst and not pending %}
+        <a href="{{ url_for('portal.submit_analysis', evidence_id=evidence.id) }}" class="btn btn-accent" style="margin-bottom: 0.5rem; display: block; text-align: center;">
+          🔬 Submit Analysis Report
+        </a>
+        {% endif %}
 
+        <!-- Registrar: Docketing -->
+        {% if is_registrar and is_current_custodian and legal_status == 'Active' %}
+        <div style="border-top: 2px solid var(--border-light); margin-top: 1rem; padding-top: 1rem;">
+          <h4 style="margin-bottom: 0.75rem; color: var(--federal-700);">📋 Court Docketing</h4>
+          <p class="muted" style="font-size: 0.8125rem; margin-bottom: 0.75rem;">As Court Registrar, confirm receipt of this evidence for trial proceedings.</p>
+          <form method="POST" action="{{ url_for('portal.update_legal_status', evidence_id=evidence.id) }}">
+            <input type="hidden" name="legal_status" value="SubmittedToCourt">
+            <div class="form-group">
+              <label class="form-label">Docketing Notes</label>
+              <textarea name="ruling_reason" class="form-textarea" rows="2" required placeholder="Case number, docket entry, or intake notes..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Confirm & Docket Exhibit</button>
+          </form>
+        </div>
+        {% endif %}
 
+        <!-- Registrar: Record Ruling -->
+        {% if is_registrar and is_current_custodian %}
+        <div style="border-top: 2px solid var(--border-light); margin-top: 1rem; padding-top: 1rem;">
+          <h4 style="margin-bottom: 0.75rem; color: var(--federal-700);">⚖️ Court Ruling</h4>
+          <p class="muted" style="font-size: 0.8125rem; margin-bottom: 0.75rem;">Document the court's ruling based on the judge's decision.</p>
+          <form method="POST" action="{{ url_for('portal.update_legal_status', evidence_id=evidence.id) }}">
+            <div class="form-group">
+              <label class="form-label">Ruling</label>
+              <select name="legal_status" class="form-select" required>
+                <option value="">Select ruling...</option>
+                <option value="SubmittedToCourt">Submit to Court</option>
+                <option value="LegallySuppressed">Suppress Evidence</option>
+                <option value="CaseClosed">Close Case</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Ruling Basis</label>
+              <textarea name="ruling_reason" class="form-textarea" rows="3" required placeholder="Legal basis for ruling as decided by the court..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Record Court Ruling</button>
+          </form>
+        </div>
+        {% elif is_registrar and not is_current_custodian %}
+        <div class="alert alert-warning" style="margin-top: 1rem;">
+          <p style="margin: 0; font-size: 0.8125rem;">You must have custody of the evidence to record a court ruling.</p>
+        </div>
+        {% endif %}
 
-<!-- Court Registrar Docketing Card (Only visible to Registrar when holding custody) -->
-{% if is_registrar and is_current_custodian and legal_status != 'SubmittedToCourt' %}
-<div class="card" style="border-color: #38bdf8; margin-top: 1.5rem;">
-  <div class="card-title" style="color: #38bdf8;">Court Docketing (Registrar Intake)</div>
-  <p class="muted" style="font-size:0.85rem;">
-    Evidence received in court repository. Formally enter exhibit into court docket record.
-  </p>
-  <form method="POST" action="{{ url_for('portal.update_legal_status', evidence_id=evidence.id) }}">
-    <input type="hidden" name="legal_status" value="SubmittedToCourt">
-    <div class="field">
-      <label for="ruling_reason">Docket Entry Reason</label>
-      <input type="text" id="ruling_reason" name="ruling_reason" value="Received from law enforcement and docketed for trial" required>
-    </div>
-    <button type="submit" class="btn btn-primary">Docket Exhibit (Mark SubmittedToCourt)</button>
-  </form>
-</div>
-{% endif %}
+        <!-- Chief/CJ: Dispute -->
+        {% if (is_chief_justice or is_chief) and not is_current_custodian %}
+        <div style="border-top: 2px solid var(--border-light); margin-top: 1rem; padding-top: 1rem;">
+          <h4 style="margin-bottom: 0.75rem; color: var(--official-600);">
+            {% if is_chief_justice %}⚖️ Chief Justice Authority{% else %}👑 Chief Authority{% endif %}
+          </h4>
+          <p class="muted" style="font-size: 0.8125rem; margin-bottom: 0.75rem;">
+            {% if is_chief_justice %}
+              You can dispute flags on this evidence based on legal or constitutional grounds.
+            {% else %}
+              You can dispute flags on this evidence based on procedural or operational grounds.
+            {% endif %}
+          </p>
+          <form method="POST" action="{{ url_for('portal.dispute_flag', evidence_id=evidence.id) }}">
+            <div class="form-group">
+              <label class="form-label">Dispute Reason</label>
+              <textarea name="dispute_reason" class="form-textarea" rows="3" required placeholder="Reason for disputing flags..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-outline">Dispute Flag</button>
+          </form>
+        </div>
+        {% endif %}
 
-<!-- Presiding Judge Ruling Card (Only visible to real Judges) -->
-{% if is_judge and not is_registrar %}
-  {% if is_current_custodian %}
-  <div class="card" style="border-color: var(--amber); margin-top: 1.5rem;">
-    <div class="card-title" style="color: var(--amber);">Judicial Ruling</div>
-    <p class="muted" style="font-size:0.85rem;">
-      Evidence is in court custody. Enter an attributable judicial order.
-    </p>
-    <form method="POST" action="{{ url_for('portal.update_legal_status', evidence_id=evidence.id) }}">
-      <div class="field">
-        <label for="legal_status">Ruling</label>
-        <select id="legal_status" name="legal_status" required>
-          <option value="" disabled selected>Select a status...</option>
-          <option value="SubmittedToCourt" {% if legal_status == 'SubmittedToCourt' %}selected{% endif %}>Submitted to Court (Admit Exhibit)</option>
-          <option value="LegallySuppressed" {% if legal_status == 'LegallySuppressed' %}selected{% endif %}>Legally Suppressed (Exclusionary Rule)</option>
-          <option value="CaseClosed" {% if legal_status == 'CaseClosed' %}selected{% endif %}>Case Closed (Final Disposition)</option>
-          <option value="Active">Active (Vacate Prior Ruling / Return to Investigation)</option>
-        </select>
+        <!-- Flag Evidence -->
+        {% if is_current_custodian or is_former_custodian %}
+        <div style="border-top: 2px solid var(--border-light); margin-top: 1rem; padding-top: 1rem;">
+          <h4 style="margin-bottom: 0.75rem;">🚩 Flag Evidence</h4>
+          <form method="POST" action="{{ url_for('portal.flag_evidence', evidence_id=evidence.id) }}">
+            <div class="form-group">
+              <input type="text" name="reason" class="form-input" placeholder="Reason for flagging..." required>
+            </div>
+            <button type="submit" class="btn btn-outline">Flag</button>
+          </form>
+        </div>
+        {% endif %}
+
+        <!-- Download -->
+        {% if can_execute_actions or is_former_custodian or is_chief %}
+        <div style="border-top: 2px solid var(--border-light); margin-top: 1rem; padding-top: 1rem;">
+          <a href="{{ url_for('portal.download_evidence', evidence_id=evidence.id) }}" class="btn btn-secondary" style="display: block; text-align: center;">
+            ⬇ Download Working Copy
+          </a>
+        </div>
+        {% endif %}
       </div>
-      <div class="field">
-        <label for="ruling_reason">Ruling Reason (Recorded On-Chain)</label>
-        <textarea id="ruling_reason" name="ruling_reason" rows="3" placeholder="State constitutional or evidentiary grounds..." required></textarea>
+    </div>
+  </div>
+
+  <!-- Right Column: History & Reports -->
+  <div>
+    <!-- Export & Reports -->
+    <div class="card" style="border-color: var(--federal-300); background: var(--federal-50);">
+      <div class="card-header" style="background: linear-gradient(135deg, var(--federal-100), var(--federal-200));">
+        <span>📥</span> Export & Reports
       </div>
-      <button type="submit" class="btn">Submit Ruling</button>
-    </form>
+      <div class="card-body">
+        <div class="grid grid-2" style="gap: 0.75rem;">
+          <div>
+            <div style="font-weight: 600; font-size: 0.8125rem; margin-bottom: 0.5rem;">Evidence Reports:</div>
+            <div class="flex flex-col gap-2">
+              <a href="{{ url_for('portal.export_evidence_jsonld', evidence_id=evidence.id) }}" class="btn btn-sm btn-outline">📄 JSON-LD</a>
+              <a href="{{ url_for('portal.export_evidence_pdf', evidence_id=evidence.id) }}" class="btn btn-sm btn-outline">📋 PDF Report</a>
+            </div>
+          </div>
+          <div>
+            <div style="font-weight: 600; font-size: 0.8125rem; margin-bottom: 0.5rem;">Case Reports:</div>
+            <div class="flex flex-col gap-2">
+              <a href="{{ url_for('portal.case_report', case_id=evidence.case_id) }}" class="btn btn-sm btn-outline">📊 Case Dossier</a>
+              <a href="{{ url_for('portal.export_case_jsonld', case_id=evidence.case_id) }}" class="btn btn-sm btn-outline">📄 Case JSON-LD</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Analysis Reports -->
+    {% if analysis_reports %}
+    <div class="card">
+      <div class="card-header">
+        <span>🔬</span> Forensic Analysis Reports
+      </div>
+      <div class="card-body">
+        {% for report in analysis_reports %}
+        <div style="border-bottom: 1px solid var(--border-light); padding: 1rem 0; {% if not loop.last %}margin-bottom: 1rem;{% endif %}">
+          <div class="flex justify-between items-start" style="margin-bottom: 0.5rem;">
+            <span class="addr" style="font-size: 0.8125rem;">{{ report.analyst }}</span>
+            <span class="muted" style="font-size: 0.75rem;">{{ report.timestamp }}</span>
+          </div>
+          <p style="margin: 0.5rem 0; font-size: 0.875rem;">{{ report.findings }}</p>
+          {% if report.report_cid %}
+          <div class="muted" style="font-size: 0.75rem;">
+            📄 Full Report: <span class="addr">{{ report.report_cid[:24] }}...</span>
+            <a href="{{ url_for('portal.download_analysis_report', evidence_id=evidence.id, report_index=loop.index0) }}" class="btn btn-sm btn-outline" style="margin-left: 0.5rem; padding: 0.125rem 0.5rem; font-size: 0.6875rem;">⬇ Download</a>
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Custody History -->
+    <div class="card">
+      <div class="card-header">
+        <span>📜</span> Custody History
+      </div>
+      <div class="card-body">
+        {% if history %}
+        <div class="timeline">
+          {% for h in history %}
+          <div class="timeline-item">
+            <div class="timeline-marker"></div>
+            <div class="timeline-content">
+              <div class="timeline-header">
+                <div class="timeline-title">
+                  <span class="addr">{{ h.from[:12] }}...</span>
+                  <span style="margin: 0 0.5rem; color: var(--text-muted);">→</span>
+                  <span class="addr">{{ h.to[:12] }}...</span>
+                </div>
+                <span class="timeline-timestamp">{{ h.timestamp }}</span>
+              </div>
+              <p style="margin: 0; font-size: 0.8125rem; color: var(--text-secondary);">{{ h.reason }}</p>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="muted" style="text-align: center; padding: 2rem;">No custody transfers yet. Original uploader retains custody.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Flags -->
+    {% if flags %}
+    <div class="card">
+      <div class="card-header">
+        <span>🚩</span> Flags & Disputes
+      </div>
+      <div class="card-body">
+        {% for flag in flags %}
+        <div style="border-bottom: 1px solid var(--border-light); padding: 0.75rem 0; {% if not loop.last %}margin-bottom: 0.5rem;{% endif %}">
+          <div class="flex justify-between" style="margin-bottom: 0.5rem;">
+            <span class="addr" style="font-size: 0.8125rem;">{{ flag.flagged_by[:16] }}...</span>
+            <span class="muted" style="font-size: 0.75rem;">{{ flag.timestamp }}</span>
+          </div>
+          <p style="margin: 0; font-size: 0.875rem;">{{ flag.reason }}</p>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
   </div>
-  {% else %}
-  <div class="card" style="border-color: #475569; background: rgba(30, 41, 59, 0.4); margin-top: 1.5rem;">
-    <div class="card-title" style="color: #94a3b8;">Judicial Jurisdiction Notice</div>
-    <p style="font-size:0.85rem; color: #cbd5e1; margin: 0;">
-      <strong>Awaiting Court Custody:</strong> This exhibit is in investigative custody (Custodian: <span class="mono">{{ evidence.current_custodian[:10] }}...{{ evidence.current_custodian[-8:] }}</span>). Ruling actions unlock once custody is delivered to the presiding judge.
-    </p>
-  </div>
-  {% endif %}
-{% endif %}
+</div>
+
+<div class="btn-row" style="margin-top: 1.5rem;">
+  <a href="{{ url_for('portal.evidence_list') }}" class="btn btn-outline">← Back to Evidence List</a>
+  <a href="{{ url_for('portal.case_report', case_id=evidence.case_id) }}" class="btn btn-outline">View Case Report</a>
+</div>
 
 {% endblock %}

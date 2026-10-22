@@ -2,279 +2,168 @@
 {% block title %}Case Dossier: {{ case_id }} — Integrity Fabric{% endblock %}
 {% block content %}
 
-<style>
-@page {
-  size: A4 portrait;
-  margin: 15mm 12mm 15mm 12mm;
-}
-
-@media print {
-  /* Hide screen-only elements */
-  .btn, button, .action-col, a[href*="evidence_detail"], header, nav, .site-header, .top-bar {
-    display: none !important;
-  }
-
-  body {
-    font-family: 'Times New Roman', Times, serif;
-    color: #111827 !important;
-    background: #ffffff !important;
-    font-size: 10pt;
-    margin: 0;
-    padding: 0;
-  }
-
-  /* Make whole dossier printable cleanly */
-  #printable-dossier, #printable-dossier * {
-    visibility: visible !important;
-  }
-
-  #printable-dossier {
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
-    width: 100% !important;
-    background: #ffffff !important;
-    color: #111827 !important;
-  }
-
-  .card {
-    background: #ffffff !important;
-    border: 1px solid #111827 !important;
-    color: #111827 !important;
-    box-shadow: none !important;
-    margin-bottom: 1rem !important;
-    padding: 0.8rem !important;
-  }
-
-  .card-title, h1, h2, h3, strong, th, td {
-    color: #111827 !important;
-  }
-
-  .muted, .eyebrow {
-    color: #374151 !important;
-  }
-
-  .stat-grid {
-    display: flex !important;
-    flex-direction: row !important;
-    justify-content: space-between !important;
-    gap: 8px !important;
-    margin-bottom: 1.5rem !important;
-  }
-
-  .stat-grid .card {
-    flex: 1 !important;
-    margin-bottom: 0 !important;
-  }
-
-  .stat-val {
-    color: #111827 !important;
-  }
-
-  table {
-    color: #111827 !important;
-    width: 100% !important;
-    border-collapse: collapse !important;
-  }
-
-  th {
-    background-color: #f3f4f6 !important;
-    border-bottom: 2px solid #111827 !important;
-    color: #111827 !important;
-  }
-
-  td {
-    border-bottom: 1px solid #e5e7eb !important;
-  }
-
-  .mono-hash {
-    font-family: 'Courier New', Courier, monospace !important;
-    font-size: 8.5pt !important;
-  }
-
-  .attestation-block {
-    display: block !important;
-    page-break-inside: avoid;
-  }
-}
-
-.official-masthead {
-  border-bottom: 3px double #111827;
-  padding-bottom: 0.75rem;
-  margin-bottom: 1.5rem;
-  text-align: center;
-}
-
-.official-masthead .agency-title {
-  font-size: 0.85rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #1e293b;
-}
-
-.official-masthead .dossier-subtitle {
-  font-size: 1.35rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  margin: 0.35rem 0;
-}
-
-.official-masthead .meta-bar {
-  font-size: 0.8rem;
-  color: #475569;
-  font-family: monospace;
-}
-
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 1rem;
-  margin-bottom: 2rem;
-}
-
-.mono-hash {
-  font-family: monospace;
-  font-size: 0.8rem;
-}
-</style>
-
-<div id="printable-dossier">
-
-<div style="display: flex; justify-content: flex-end; margin-bottom: 1rem;">
-  <button onclick="window.print()" class="btn btn-outline" style="cursor: pointer;">
-    🖨️ Print / Save PDF
-  </button>
-</div>
-
-<!-- Official Masthead & Agency Seals -->
-<div class="official-masthead">
-  <div class="agency-title">STATE OF DIGITAL JURISPRUDENCE • DEPARTMENT OF FORENSIC RECONSTRUCTION</div>
-  <div class="dossier-subtitle">OFFICIAL CHAIN-OF-CUSTODY DOSSIER & INTEGRITY RECORD</div>
-  <div class="meta-bar">
-    CASE ID: {% if case_id.startswith('CASE-') %}{{ case_id }}{% else %}CASE-{{ case_id }}{% endif %}
-    &bull; GEN: {{ gen_time }} UTC
-    &bull; NET: ETH-FORENSIC-MAIN
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Official Chain-of-Custody Dossier</span>
+    <h1>Case: {{ case_id }}</h1>
+    <p class="muted">Generated: {{ gen_time }} • Network: ETH-FORENSIC-MAIN</p>
+  </div>
+  <div class="flex gap-2">
+    <button onclick="window.print()" class="btn btn-outline">🖨 Print / Save PDF</button>
+    <a href="{{ url_for('portal.export_case_jsonld', case_id=case_id) }}" class="btn btn-outline">📄 Export JSON-LD</a>
   </div>
 </div>
 
-<!-- Summary Stat Cards Grid -->
-<div class="stat-grid">
-  <div class="card" style="margin-bottom: 0;">
-    <div class="muted" style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.3rem;">Total Exhibits</div>
-    <div class="stat-val" style="font-size: 1.8rem; font-weight: 700; color: #f8fafc;">{{ stats.total }}</div>
+<!-- Statistics Cards -->
+<div class="grid grid-4" style="margin-bottom: 2rem;">
+  <div class="stat-card">
+    <div class="stat-icon primary">📁</div>
+    <div class="stat-content">
+      <div class="stat-label">Total Exhibits</div>
+      <div class="stat-value">{{ stats.total }}</div>
+    </div>
   </div>
-  <div class="card" style="margin-bottom: 0;">
-    <div class="muted" style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.3rem;">Court Admitted</div>
-    <div class="stat-val" style="font-size: 1.8rem; font-weight: 700; color: #38bdf8;">{{ stats.submitted }}</div>
+  <div class="stat-card">
+    <div class="stat-icon success">✓</div>
+    <div class="stat-content">
+      <div class="stat-label">Court Admitted</div>
+      <div class="stat-value">{{ stats.submitted }}</div>
+    </div>
   </div>
-  <div class="card" style="margin-bottom: 0;">
-    <div class="muted" style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.3rem;">Suppressed</div>
-    <div class="stat-val" style="font-size: 1.8rem; font-weight: 700; color: #f87171;">{{ stats.suppressed }}</div>
+  <div class="stat-card">
+    <div class="stat-icon warning">⚠</div>
+    <div class="stat-content">
+      <div class="stat-label">Suppressed</div>
+      <div class="stat-value">{{ stats.suppressed }}</div>
+    </div>
   </div>
-  <div class="card" style="margin-bottom: 0;">
-    <div class="muted" style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.3rem;">Active / Closed</div>
-    <div class="stat-val" style="font-size: 1.8rem; font-weight: 700; color: #4ade80;">
-      {{ stats.active }} <span style="font-size: 1rem; color: #94a3b8;">/ {{ stats.closed }}</span>
+  <div class="stat-card">
+    <div class="stat-icon accent">📊</div>
+    <div class="stat-content">
+      <div class="stat-label">Active / Closed</div>
+      <div class="stat-value">{{ stats.active }} / {{ stats.closed }}</div>
     </div>
   </div>
 </div>
 
-<!-- Itemized Exhibits Table -->
+<!-- Exhibits Table -->
 <div class="card">
-  <div class="card-title">Itemized Forensic Exhibits</div>
+  <div class="card-header">
+    <span>📋</span> Itemized Forensic Exhibits
+  </div>
   {% if items %}
-    <div style="overflow-x: auto;">
-      <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.88rem;">
-        <thead>
-          <tr style="border-bottom: 1px solid var(--rule, #334155); color: #94a3b8;">
-            <th style="padding: 0.6rem 0.8rem;">Exhibit</th>
-            <th style="padding: 0.6rem 0.8rem;">SHA-256 Digest</th>
-            <th style="padding: 0.6rem 0.8rem;">IPFS CID</th>
-            <th style="padding: 0.6rem 0.8rem;">Current Custodian</th>
-            <th style="padding: 0.6rem 0.8rem;">Legal Standing</th>
-            <th class="action-col" style="padding: 0.6rem 0.8rem;">Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for ev in items %}
-          <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
-            <td style="padding: 0.65rem 0.8rem; font-weight: 600;">#{{ ev.id }}</td>
-            <td class="mono-hash" style="padding: 0.65rem 0.8rem; color: #cbd5e1;">{{ ev.file_hash[:16] }}&hellip;</td>
-            <td class="mono-hash" style="padding: 0.65rem 0.8rem; color: #94a3b8;">{{ ev.ipfs_cid[:16] }}&hellip;</td>
-            <td class="mono-hash" style="padding: 0.65rem 0.8rem;">{{ ev.current_custodian[:8] }}&hellip;{{ ev.current_custodian[-6:] }}</td>
-            <td style="padding: 0.65rem 0.8rem;">
-              {% if ev.status == 'TransferPending' %}
-                <span style="background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">TRANSFER PENDING</span>
-              {% elif (ev.legal_status|upper) in ['LEGALLYSUPPRESSED', 'SUPPRESSED'] %}
-                <span style="background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">LEGALLY SUPPRESSED</span>
-              {% elif (ev.legal_status|upper) in ['CASECLOSED', 'CLOSED'] %}
-                <span style="background: rgba(148, 163, 184, 0.15); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">CASE CLOSED</span>
-              {% elif (ev.legal_status|upper) in ['SUBMITTEDTOCOURT', 'SUBMITTED'] %}
-                <span style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">SUBMITTED TO COURT</span>
-              {% else %}
-                <span style="background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">ACTIVE</span>
-              {% endif %}
-            </td>
-            <td class="action-col" style="padding: 0.65rem 0.8rem;">
-              <a href="{{ url_for('portal.evidence_detail', evidence_id=ev.id) }}" style="color: #38bdf8; text-decoration: none; font-weight: 500;">View Exhibit &rarr;</a>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>Exhibit</th>
+          <th>SHA-256 Digest</th>
+          <th>IPFS CID</th>
+          <th>Current Custodian</th>
+          <th>Legal Standing</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ev in items %}
+        <tr>
+          <td><strong>#{{ ev.id }}</strong></td>
+          <td><span class="hash">{{ ev.file_hash[:24] }}...</span></td>
+          <td><span class="addr">{{ ev.ipfs_cid[:20] }}...</span></td>
+          <td><span class="addr">{{ ev.current_custodian[:16] }}...</span></td>
+          <td>
+            {% if ev.legal_status == 'Active' %}
+              <span class="chip chip-active">Active</span>
+            {% elif ev.legal_status == 'SubmittedToCourt' %}
+              <span class="chip chip-pending">Submitted</span>
+            {% elif ev.legal_status == 'LegallySuppressed' %}
+              <span class="chip chip-danger">Suppressed</span>
+            {% elif ev.legal_status == 'CaseClosed' %}
+              <span class="chip chip-neutral">Closed</span>
+            {% else %}
+              <span class="chip chip-neutral">{{ ev.legal_status }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% else %}
-    <p class="muted">No exhibits recorded under Case {{ case_id }}.</p>
+  <div class="card-body">
+    <p class="muted text-center" style="padding: 2rem;">No exhibits found for this case.</p>
+  </div>
   {% endif %}
 </div>
 
-<!-- Aggregated Master Chain-of-Custody Timeline -->
+<!-- Master Timeline -->
 <div class="card">
-  <div class="card-title">Aggregated Master Chain-of-Custody Audit Log</div>
-  {% if master_timeline %}
-    <ul class="timeline">
-      {% for event in master_timeline %}
-      <li>
-        <div class="t-when">{{ event.timestamp }} &bull; Exhibit #{{ event.evidence_id }}</div>
-        <div class="t-what">
-          <strong>[{{ event.type }}]</strong> {{ event.description }}
+  <div class="card-header">
+    <span>📜</span> Aggregated Master Chain-of-Custody Audit Log
+  </div>
+  <div class="card-body">
+    {% if master_timeline %}
+    <div class="timeline">
+      {% for entry in master_timeline %}
+      <div class="timeline-item">
+        <div class="timeline-marker"></div>
+        <div class="timeline-content">
+          <div class="timeline-header">
+            <div class="timeline-title">
+              {% if entry.type == 'Transfer' %}
+                <span class="chip chip-neutral" style="font-size: 0.625rem;">Transfer</span>
+              {% elif entry.type == 'Flag / Ruling' %}
+                <span class="chip chip-accent" style="font-size: 0.625rem;">Flag / Ruling</span>
+              {% elif entry.type == 'Analysis Report' %}
+                <span class="chip chip-active" style="font-size: 0.625rem;">Analysis</span>
+              {% else %}
+                <span class="chip chip-neutral" style="font-size: 0.625rem;">{{ entry.type }}</span>
+              {% endif %}
+              Exhibit #{{ entry.evidence_id }}
+            </div>
+            <span class="timeline-timestamp">{{ entry.timestamp }}</span>
+          </div>
+          <p style="margin: 0; font-size: 0.875rem;">{{ entry.description }}</p>
         </div>
-      </li>
+      </div>
       {% endfor %}
-    </ul>
-  {% else %}
-    <p class="muted">No custody events or judicial records logged for this case yet.</p>
-  {% endif %}
+    </div>
+    {% else %}
+    <p class="muted text-center" style="padding: 2rem;">No activity recorded for this case.</p>
+    {% endif %}
+  </div>
 </div>
 
-<!-- Formal Forensic Attestation Block -->
-<div class="card attestation-block" style="margin-top: 2rem;">
-  <div class="card-title" style="text-transform: uppercase; font-size: 0.9rem; letter-spacing: 0.05em;">Formal Forensic Certification & Attestation</div>
-  <p style="font-size: 0.82rem; line-height: 1.45; margin-bottom: 1.5rem;">
-    I hereby certify under penalty of perjury that the digital exhibits cataloged herein were ingested, cryptographically sealed, and transferred via immutable consensus under ISO/IEC 27037 forensic standards. The hash values recorded reflect zero unauthorized bit-level modification.
-  </p>
-
-  <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; margin-top: 2rem;">
-    <div>
-      <div style="border-bottom: 1px solid #94a3b8; min-height: 2.5rem; margin-bottom: 0.4rem;"></div>
-      <div style="font-weight: 600; font-size: 0.8rem;">Forensic Ingestion Officer</div>
-      <div class="muted" style="font-size: 0.72rem;">Signature &amp; Date</div>
-    </div>
-    <div>
-      <div style="border-bottom: 1px solid #94a3b8; min-height: 2.5rem; margin-bottom: 0.4rem;"></div>
-      <div style="font-weight: 600; font-size: 0.8rem;">Court Evidence Registrar</div>
-      <div class="muted" style="font-size: 0.72rem;">Intake Docket &amp; Official Seal</div>
-    </div>
-    <div>
-      <div style="border-bottom: 1px solid #94a3b8; min-height: 2.5rem; margin-bottom: 0.4rem;"></div>
-      <div style="font-weight: 600; font-size: 0.8rem;">Presiding Adjudication Judge</div>
-      <div class="muted" style="font-size: 0.72rem;">Official Judicial Sign-off</div>
+<!-- Attestation -->
+<div class="card" style="border: 2px solid var(--federal-300);">
+  <div class="card-header" style="background: linear-gradient(135deg, var(--federal-100), var(--official-100));">
+    <span>📜</span> Formal Forensic Certification & Attestation
+  </div>
+  <div class="card-body">
+    <p style="font-style: italic; margin-bottom: 2rem;">
+      I hereby certify under penalty of perjury that the digital exhibits cataloged herein were ingested, 
+      cryptographically sealed, and transferred via immutable consensus under ISO/IEC 27037 forensic standards. 
+      The hash values recorded reflect zero unauthorized bit-level modification.
+    </p>
+    
+    <div class="grid grid-3" style="gap: 2rem;">
+      <div style="border-top: 2px solid var(--text-primary); padding-top: 0.5rem;">
+        <p style="font-weight: 600; margin-bottom: 0.25rem;">Forensic Ingestion Officer</p>
+        <p class="muted" style="font-size: 0.8125rem; margin: 0;">Signature & Date</p>
+      </div>
+      <div style="border-top: 2px solid var(--text-primary); padding-top: 0.5rem;">
+        <p style="font-weight: 600; margin-bottom: 0.25rem;">Court Evidence Registrar</p>
+        <p class="muted" style="font-size: 0.8125rem; margin: 0;">Intake Docket & Official Seal</p>
+      </div>
+      <div style="border-top: 2px solid var(--text-primary); padding-top: 0.5rem;">
+        <p style="font-weight: 600; margin-bottom: 0.25rem;">Presiding Adjudication Judge</p>
+        <p class="muted" style="font-size: 0.8125rem; margin: 0;">Official Judicial Sign-off</p>
+      </div>
     </div>
   </div>
 </div>
 
+<div class="btn-row" style="margin-top: 1.5rem;">
+  <a href="{{ url_for('portal.evidence_list') }}" class="btn btn-outline">← Back to Evidence List</a>
 </div>
 
 {% endblock %}

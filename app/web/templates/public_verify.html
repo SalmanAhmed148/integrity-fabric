@@ -1,92 +1,197 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Public Verification — Integrity Fabric</title>
-  <meta name="color-scheme" content="light">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body>
-  <div class="topbar">
-    <a class="brand" href="{{ url_for('portal.public_verify') }}">
-      <span class="seal seal-sm"><span class="seal-mark">IF</span></span>
-      <span class="brand-text">
-        <span class="brand-name">Integrity Fabric</span>
-        <span class="brand-tagline">Public Verification</span>
-      </span>
-    </a>
+{% extends "base.html" %}
+{% block title %}Public Verification — Integrity Fabric{% endblock %}
+{% block content %}
+
+<div class="page-header" style="text-align: center; border-left: none;">
+  <div style="margin: 0 auto;">
+    <span class="eyebrow">No Login Required</span>
+    <h1>Verify Evidence Integrity</h1>
+    <p class="muted" style="max-width: 600px; margin: 0 auto;">
+      Enter an Evidence ID to check its integrity and legal status. 
+      Optionally attach a file to verify it's the exact, unaltered file on record.
+    </p>
   </div>
+</div>
 
-  <div class="container" style="max-width: 620px;">
-    <div class="page-header">
-      <div>
-        <span class="eyebrow">No login required</span>
-        <h1>Verify Evidence</h1>
-      </div>
+<div class="grid grid-2" style="max-width: 900px; margin: 0 auto;">
+  <!-- Verification Form -->
+  <div class="card">
+    <div class="card-header">
+      <span>🔍</span> Verification Form
     </div>
-
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        {% for category, message in messages %}
-          <div class="flash flash-{{ category }}">{{ message }}</div>
-        {% endfor %}
-      {% endif %}
-    {% endwith %}
-
-    <div class="card">
-      <p class="muted" style="margin-top:0; font-size:0.85rem;">
-        Enter an Evidence ID to check its integrity and legal status.
-        Optionally attach a file to verify it's the exact, unaltered file
-        on record — no case metadata, custody details, or personal
-        information is shown here.
-      </p>
+    <div class="card-body">
       <form method="POST" enctype="multipart/form-data">
-        <div class="field">
-          <label for="evidence_id">Evidence ID</label>
-          <input type="text" id="evidence_id" name="evidence_id" value="{{ evidence_id }}" placeholder="e.g. 1" required>
-          <div class="hint">This is the numeric record ID, not the Case ID.</div>
+        <div class="form-group">
+          <label class="form-label">Evidence ID <span class="required">*</span></label>
+          <input type="text" name="evidence_id" value="{{ evidence_id }}" class="form-input" placeholder="e.g., 1" required>
+          <p class="form-help">This is the numeric record ID, not the Case ID.</p>
         </div>
-        <div class="field">
-          <label for="verify_file">File to Verify (optional)</label>
-          <input type="file" id="verify_file" name="verify_file">
-          <div class="hint">Leave blank to just look up the recorded hash and status.</div>
+
+        <div class="form-group">
+          <label class="form-label">File to Verify (optional)</label>
+          <div class="form-file">
+            <input type="file" name="verify_file" id="verify_file">
+            <label for="verify_file" class="form-file-label">
+              <span class="form-file-icon">📎</span>
+              <span>
+                <strong>Choose file</strong> or drag here<br>
+                <small class="muted">Leave blank to just look up the recorded hash</small>
+              </span>
+            </label>
+          </div>
         </div>
-        <button type="submit" class="btn">Verify</button>
+
+        <button type="submit" class="btn btn-primary btn-lg" style="width: 100%;">Verify Evidence</button>
       </form>
     </div>
+  </div>
 
-    {% if hash_check %}
-    <div class="card" style="{% if hash_check.matches %}border-color:#2f6f4e; background:var(--success-soft);{% else %}border-color:#96342f; background:var(--danger-soft);{% endif %}">
-      <div class="card-title" style="{% if hash_check.matches %}border-color:#c3ddd0;{% else %}border-color:#e3c3c1;{% endif %}">
-        {% if hash_check.matches %}✓ File Matches Blockchain Record{% else %}✗ File Does NOT Match — Possible Tampering{% endif %}
+  <!-- Information Panel -->
+  <div>
+    <div class="card">
+      <div class="card-header">
+        <span>ℹ️</span> About Public Verification
       </div>
-      <dl class="kv">
-        <dt>Uploaded File Hash</dt><dd class="hash">{{ hash_check.uploaded_hash }}</dd>
-        <dt>Recorded Hash</dt><dd class="hash">{{ result.file_hash }}</dd>
-      </dl>
+      <div class="card-body">
+        <div class="flex flex-col gap-3">
+          <div class="flex items-start gap-3">
+            <span style="font-size: 1.25rem;">🔒</span>
+            <div>
+              <strong>Privacy Protected</strong>
+              <p class="muted" style="margin: 0; font-size: 0.8125rem;">No case metadata, custody details, or personal information is shown</p>
+            </div>
+          </div>
+          
+          <div class="flex items-start gap-3">
+            <span style="font-size: 1.25rem;">⚡</span>
+            <div>
+              <strong>Instant Verification</strong>
+              <p class="muted" style="margin: 0; font-size: 0.8125rem;">Direct blockchain query for real-time integrity check</p>
+            </div>
+          </div>
+          
+          <div class="flex items-start gap-3">
+            <span style="font-size: 1.25rem;">✓</span>
+            <div>
+              <strong>Cryptographic Proof</strong>
+              <p class="muted" style="margin: 0; font-size: 0.8125rem;">SHA-256 hash comparison proves file authenticity</p>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
-    {% endif %}
 
     {% if result %}
-    <div class="card">
-      <div class="card-title">Evidence #{{ result.id }}</div>
-      <dl class="kv">
-        <dt>Custody Status</dt><dd><span class="chip {{ 'chip-pending' if result.status == 'TransferPending' else 'chip-active' }}">{{ result.status }}</span></dd>
-        {% if result.legal_status %}
-        <dt>Legal Status</dt><dd><span class="chip chip-neutral">{{ result.legal_status }}</span></dd>
+    <div class="card" style="border-color: {% if hash_check and hash_check.matches %}var(--success){% else %}var(--border){% endif %};">
+      <div class="card-header" style="background: {% if hash_check and hash_check.matches %}var(--success-bg){% else %}var(--slate-100){% endif %};">
+        <span>{% if hash_check and hash_check.matches %}✓{% else %}📋{% endif %}</span> Verification Result
+      </div>
+      <div class="card-body">
+        <dl style="display: grid; gap: 0.75rem; margin: 0;">
+          <div class="flex justify-between">
+            <dt style="font-weight: 600;">Evidence ID:</dt>
+            <dd style="margin: 0;">#{{ result.id }}</dd>
+          </div>
+          <div class="flex justify-between">
+            <dt style="font-weight: 600;">Custody Status:</dt>
+            <dd style="margin: 0;">{{ result.status }}</dd>
+          </div>
+          <div class="flex justify-between">
+            <dt style="font-weight: 600;">Legal Status:</dt>
+            <dd style="margin: 0;">{{ result.legal_status or 'Active' }}</dd>
+          </div>
+          <div>
+            <dt style="font-weight: 600; margin-bottom: 0.25rem;">Recorded Hash:</dt>
+            <dd class="hash" style="margin: 0;">{{ result.file_hash }}</dd>
+          </div>
+        </dl>
+
+        {% if hash_check %}
+        <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-light);">
+          {% if hash_check.matches %}
+          <div class="alert alert-success" style="margin: 0;">
+            <div class="alert-title">✓ File Matches Blockchain Record</div>
+            <p style="margin: 0; font-size: 0.8125rem;">This file is authentic and unaltered.</p>
+          </div>
+          {% else %}
+          <div class="alert alert-danger" style="margin: 0;">
+            <div class="alert-title">✗ File Does NOT Match</div>
+            <p style="margin: 0; font-size: 0.8125rem;">Possible tampering detected. The file hash does not match the blockchain record.</p>
+          </div>
+          {% endif %}
+        </div>
         {% endif %}
-        <dt>Recorded At</dt><dd>{{ result.timestamp }}</dd>
-        <dt>File Hash</dt><dd class="hash">{{ result.file_hash }}</dd>
-      </dl>
+      </div>
     </div>
     {% endif %}
   </div>
+</div>
 
-  <footer class="site-footer">
-    Integrity Fabric &mdash; Mehran University of Engineering &amp; Technology, Jamshoro
-  </footer>
-</body>
-</html>
+<div style="text-align: center; margin-top: 3rem; padding: 2rem; background: var(--slate-100); border-radius: var(--radius-lg);">
+  <p class="muted" style="margin: 0;">
+    <strong>Integrity Fabric</strong> — Mehran University of Engineering & Technology, Jamshoro<br>
+    <small>Secure Chain of Custody for Digital Forensics</small>
+  </p>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const fileInput = document.getElementById('verify_file');
+    const fileLabel = fileInput.nextElementSibling;
+    const originalContent = fileLabel.innerHTML;
+    
+    fileInput.addEventListener('change', function() {
+        if (this.files && this.files.length > 0) {
+            const fileName = this.files[0].name;
+            const fileSize = formatFileSize(this.files[0].size);
+            
+            fileLabel.innerHTML = `
+                <span class="form-file-icon" style="color: var(--success);">✓</span>
+                <span>
+                    <strong>${fileName}</strong><br>
+                    <small class="muted">${fileSize}</small>
+                </span>
+            `;
+            fileLabel.style.borderColor = 'var(--success-border)';
+            fileLabel.style.background = 'var(--success-bg)';
+        } else {
+            fileLabel.innerHTML = originalContent;
+            fileLabel.style.borderColor = '';
+            fileLabel.style.background = '';
+        }
+    });
+    
+    // Drag and drop
+    fileLabel.addEventListener('dragover', function(e) {
+        e.preventDefault();
+        this.style.borderColor = 'var(--navy-700)';
+        this.style.background = 'var(--navy-50)';
+    });
+    
+    fileLabel.addEventListener('dragleave', function(e) {
+        e.preventDefault();
+        if (fileInput.files.length === 0) {
+            this.style.borderColor = '';
+            this.style.background = '';
+        }
+    });
+    
+    fileLabel.addEventListener('drop', function(e) {
+        e.preventDefault();
+        if (e.dataTransfer.files.length > 0) {
+            fileInput.files = e.dataTransfer.files;
+            const event = new Event('change', { bubbles: true });
+            fileInput.dispatchEvent(event);
+        }
+    });
+});
+
+function formatFileSize(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+</script>
+{% endblock %}

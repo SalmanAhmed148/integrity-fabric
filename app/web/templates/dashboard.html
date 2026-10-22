@@ -6,56 +6,146 @@
   <div>
     <span class="eyebrow">Welcome back</span>
     <h1>{{ current_user.full_name }}</h1>
+    <span class="muted">{{ current_user.role_label }}</span>
   </div>
-  <span class="chip chip-neutral">{{ current_user.role_label }}</span>
+  <span class="chip chip-accent">{{ current_user.role_label }}</span>
 </div>
 
 {% if keystore_missing %}
-<div class="card" style="border-color:#96342f; background: var(--danger-soft);">
-  <div class="card-title" style="border-color:#e3c3c1;">Signing Identity Not Found</div>
-  <p style="font-size:0.85rem; margin:0;">
-    Your keystore directory (<code>{{ current_user.keystore_dir }}</code>) doesn't exist on this
-    machine. You can browse and view records, but submitting evidence, transfers, or any signed
-    action will fail until this is corrected. Contact the Chief or whoever provisioned this account.
+<div class="alert alert-danger">
+  <div class="alert-title">
+    <span>⚠️</span> Signing Identity Not Found
+  </div>
+  <p style="margin: 0; font-size: 0.875rem;">
+    Your keystore directory (<code>{{ current_user.keystore_dir }}</code>) doesn't exist on this machine. 
+    You can browse and view records, but submitting evidence, transfers, or any signed action will fail until this is corrected. 
+    Contact the Chief or whoever provisioned this account.
   </p>
 </div>
 {% endif %}
 
-<div class="grid-2">
-  <div class="card">
-    <div class="card-title">Network Status</div>
-    {% if node_status %}
-      <p><span class="chip chip-active">Connected</span> &nbsp; via <code>{{ node_status }}</code> node</p>
-      <dl class="kv">
-        <dt>Evidence recorded</dt><dd>{{ evidence_count }}</dd>
-        <dt>Chief address</dt><dd class="addr">{{ chief_address }}</dd>
-      </dl>
-    {% else %}
-      <p><span class="chip chip-danger">Unreachable</span></p>
-      <p class="muted">{{ node_error }}</p>
-    {% endif %}
+<!-- Stats Grid -->
+<div class="grid grid-4" style="margin-bottom: 2rem;">
+  <!-- Network Status -->
+  <div class="stat-card">
+    <div class="stat-icon {{ 'success' if node_status else 'danger' }}">
+      {% if node_status %}✓{% else %}✗{% endif %}
+    </div>
+    <div class="stat-content">
+      <div class="stat-label">Network Status</div>
+      <div class="stat-value" style="font-size: 1rem;">{{ 'Connected' if node_status else 'Unreachable' }}</div>
+      <div class="stat-subtext">{{ node_status or node_error }}</div>
+    </div>
   </div>
 
+  <!-- ETH Balance -->
+  <div class="stat-card">
+    <div class="stat-icon accent">
+      Ξ
+    </div>
+    <div class="stat-content">
+      <div class="stat-label">ETH Balance</div>
+      <div class="stat-value" id="eth-balance">--</div>
+      <div class="stat-subtext">Available for gas fees</div>
+    </div>
+  </div>
+
+  <!-- Evidence Count -->
+  <div class="stat-card">
+    <div class="stat-icon primary">
+      📁
+    </div>
+    <div class="stat-content">
+      <div class="stat-label">Evidence Recorded</div>
+      <div class="stat-value">{{ evidence_count or 0 }}</div>
+      <div class="stat-subtext">Total on-chain exhibits</div>
+    </div>
+  </div>
+
+  <!-- Chief Address -->
+  <div class="stat-card">
+    <div class="stat-icon primary">
+      👑
+    </div>
+    <div class="stat-content">
+      <div class="stat-label">Chief Address</div>
+      <div class="stat-value" style="font-size: 0.8125rem; font-family: var(--font-mono);">{{ chief_address[:10] }}...</div>
+      <div class="stat-subtext">Current on-chain Chief</div>
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <!-- Signing Identity -->
   <div class="card">
     <div class="card-title">Your Signing Identity</div>
-    <dl class="kv">
-      <dt>Address</dt><dd class="addr">{{ current_user.eth_address }}</dd>
-      <dt>Keystore</dt><dd class="mono">{{ current_user.keystore_dir }}</dd>
-    </dl>
-    <p class="muted" style="margin-top:1rem; font-size:0.8rem;">
-      Every action you take signs with this identity. Your name, not a shared
-      account, appears on every transaction you submit.
-    </p>
+    <div class="card-body">
+      <dl style="display: grid; gap: 1rem; margin: 0;">
+        <div>
+          <dt style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem;">Ethereum Address</dt>
+          <dd class="addr" style="margin: 0;">{{ current_user.eth_address }}</dd>
+        </div>
+        <div>
+          <dt style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem;">Keystore Location</dt>
+          <dd class="addr" style="margin: 0;">{{ current_user.keystore_dir }}</dd>
+        </div>
+      </dl>
+      <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border);">
+        <p class="muted" style="margin: 0; font-size: 0.8125rem;">
+          Every action you take signs with this identity. Your name, not a shared account, appears on every transaction you submit.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Actions -->
+  <div class="card">
+    <div class="card-title">Quick Actions</div>
+    <div class="card-body">
+      <div class="flex flex-col gap-md">
+        {% if not (nav_caps.is_chief or nav_caps.admin_department) %}
+        <a href="{{ url_for('portal.submit_evidence') }}" class="btn btn-primary">
+          <span>📤</span> Submit New Evidence
+        </a>
+        {% endif %}
+        
+        <a href="{{ url_for('portal.evidence_list') }}" class="btn btn-secondary">
+          <span>📋</span> View Evidence Registry
+        </a>
+        
+        <a href="{{ url_for('portal.public_verify') }}" class="btn btn-outline" target="_blank">
+          <span>🔍</span> Open Public Verification ↗
+        </a>
+        
+        {% if nav_caps.is_chief or nav_caps.admin_department or nav_caps.is_guardian or nav_caps.is_chief_justice %}
+        <a href="{{ url_for('admin.panel') }}" class="btn btn-accent">
+          <span>⚙️</span> Admin Panel
+          {% if proposal_status and proposal_status.is_active %}
+          <span style="width:8px; height:8px; background:#dc2626; border-radius:50%; margin-left:4px;"></span>
+          {% endif %}
+        </a>
+        {% endif %}
+      </div>
+    </div>
   </div>
 </div>
 
-<div class="card">
-  <div class="card-title">Quick Actions</div>
-  <div class="btn-row">
-    <a href="{{ url_for('portal.submit_evidence') }}" class="btn">Submit New Evidence</a>
-    <a href="{{ url_for('portal.evidence_list') }}" class="btn btn-outline">View Evidence Registry</a>
-    <a href="{{ url_for('portal.public_verify') }}" class="btn btn-outline" target="_blank">Open Public Verification ↗</a>
-  </div>
-</div>
+<!-- Fetch ETH Balance -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  fetch('/api/balance')
+    .then(response => response.json())
+    .then(data => {
+      if (data.balance) {
+        document.getElementById('eth-balance').textContent = parseFloat(data.balance).toFixed(4) + ' ETH';
+      } else {
+        document.getElementById('eth-balance').textContent = 'Error';
+      }
+    })
+    .catch(() => {
+      document.getElementById('eth-balance').textContent = 'N/A';
+    });
+});
+</script>
 
 {% endblock %}

@@ -1,44 +1,58 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sign in — Integrity Fabric</title>
-  <meta name="color-scheme" content="light">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body>
-  <div class="login-shell">
-    <div class="login-card">
-      <span class="seal seal-lg"><span class="seal-mark">IF</span></span>
-      <h1>Integrity Fabric</h1>
-      <div class="sub">Chain of Custody Registry</div>
+{% extends "base.html" %}
+{% block title %}Sign In — Integrity Fabric{% endblock %}
+{% block content %}
 
-      {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-          {% for category, message in messages %}
-            <div class="flash flash-{{ category }}">{{ message }}</div>
-          {% endfor %}
-        {% endif %}
-      {% endwith %}
+<div style="min-height: calc(100vh - 200px); display: flex; align-items: center; justify-content: center; padding: 2rem;">
+  <div style="width: 100%; max-width: 420px;">
+    <!-- Login Card -->
+    <div class="card" style="box-shadow: var(--shadow-lg);">
+      <div style="text-align: center; padding: 2rem 2rem 1rem;">
+        <div class="seal" style="width: 64px; height: 64px; margin: 0 auto 1rem; font-size: 1.25rem;">IF</div>
+        <h1 style="font-size: 1.5rem; margin-bottom: 0.25rem;">Integrity Fabric</h1>
+        <p class="muted" style="margin: 0;">Chain of Custody Registry</p>
+      </div>
+      
+      <div class="card-body" style="padding-top: 0;">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              {% if category != 'credentials' %}
+              <div class="flash flash-{{ category }}" style="margin-bottom: 1rem;">
+                {{ message }}
+              </div>
+              {% endif %}
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
 
-      <form method="POST">
-        <div class="field">
-          <label for="username">Username</label>
-          <input type="text" id="username" name="username" value="{{ prefill_username }}" autofocus required>
+        <form method="POST">
+          <div class="form-group">
+            <label class="form-label">Username</label>
+            <input type="text" name="username" class="form-input" placeholder="Enter your username" required autofocus>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Password</label>
+            <input type="password" name="password" class="form-input" placeholder="Enter your password" required>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 1rem;">
+            Sign In
+          </button>
+        </form>
+
+        <div style="text-align: center; margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--border-light);">
+          <a href="{{ url_for('auth.forgot_password') }}" style="font-size: 0.8125rem; color: var(--text-muted);">Forgot your password?</a>
         </div>
-        <div class="field">
-          <label for="password">Password</label>
-          <input type="password" id="password" name="password" required>
-        </div>
-        <button type="submit" class="btn">Sign in</button>
-      </form>
-      <p style="margin-top:1.25rem; text-align:center; font-size:0.82rem;">
-        <a href="{{ url_for('auth.forgot_password') }}">Forgot your password?</a>
-      </p>
+      </div>
+    </div>
+
+    <!-- Footer Info -->
+    <div style="text-align: center; margin-top: 2rem; color: var(--text-muted); font-size: 0.75rem;">
+      <p>Mehran University of Engineering & Technology, Jamshoro</p>
+      <p style="margin-top: 0.25rem;">Secure Chain of Custody for Digital Forensics</p>
     </div>
   </div>
-</body>
-</html>
+</div>
+
+{% endblock %}

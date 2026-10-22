@@ -6,404 +6,429 @@
   <div>
     <span class="eyebrow">Governance</span>
     <h1>Admin Panel</h1>
+    <p class="muted">{{ current_user.role_label }}</p>
   </div>
-  <span class="chip chip-neutral">
-    {% if caps.is_chief %}Chief
-    {% elif caps.is_chief_justice %}Chief Justice
-    {% elif caps.admin_department %}{{ caps.admin_department }} Department Admin
-    {% elif caps.is_guardian %}Guardian
-    {% endif %}
-  </span>
 </div>
 
 {% if proposal_status and proposal_status.is_active %}
-<div class="card" style="border-color:#93741f; background:#3a2f10; margin-bottom:1.5rem;">
-  <div class="card-title" style="border-color:#5a4a1a; color:#f3ead1;">
-    ⚠ Active Emergency Governance Motion
+<div class="alert alert-warning">
+  <div class="alert-title">⚠ Active Chief Rotation Proposal</div>
+  <p style="margin: 0 0 0.5rem 0;">A Chief rotation is currently pending Guardian review.</p>
+  <div style="font-size: 0.875rem;">
+    <strong>Proposed New Chief:</strong> <code>{{ proposal_status.proposed_chief }}</code><br>
+    <strong>Approvals:</strong> {{ proposal_status.approvals }}/{{ proposal_status.threshold }}
   </div>
-  <p style="font-size:0.85rem; color:#f3ead1; margin-top:0;">
-    A Chief rotation is currently pending Guardian review. If you are a
-    Guardian, scroll to the Guardian Governance card below to cast your vote.
-  </p>
-  <dl class="kv">
-    <dt>Proposed New Chief</dt><dd class="hash">{{ proposal_status.proposed_chief }}</dd>
-    <dt>Approvals</dt><dd>{{ proposal_status.approvals }} / {{ proposal_status.threshold }}</dd>
-  </dl>
 </div>
 {% endif %}
 
-{% with cred_messages = get_flashed_messages(category_filter=['credentials']) %}
-  {% for msg in cred_messages %}
-    {% set parts = msg.split('::') %}
-    <div class="card" style="border-color:#93741f; background: var(--seal-soft);">
-      <div class="card-title" style="border-color:#d9c98a;">New Credentials — Show This Once</div>
-      <p class="muted" style="font-size:0.85rem;">
-        Relay these to the person directly (in person or verbally). The password
-        must be changed the moment they log in, and will not be shown again here.
-      </p>
-      <dl class="kv">
-        <dt>Username</dt><dd class="mono">{{ parts[1] }}</dd>
-        <dt>Temporary Password</dt><dd class="mono" style="font-weight:600; font-size:1.1em;">{{ parts[2] }}</dd>
-        {% if parts|length > 3 %}<dt>Address</dt><dd class="hash">{{ parts[3] }}</dd>{% endif %}
-      </dl>
-    </div>
-  {% endfor %}
-{% endwith %}
+<!-- Pending Password Reset Requests -->
+{% if pending_resets %}
+<div class="card">
+  <div class="card-header">
+    <span>🔐</span> Pending Password Reset Requests
+  </div>
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Full Name</th>
+          <th>Address</th>
+          <th>Requested</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for req in pending_resets %}
+        <tr>
+          <td>{{ req.username }}</td>
+          <td>{{ req.full_name }}</td>
+          <td><span class="addr">{{ req.eth_address[:16] }}...</span></td>
+          <td>{{ req.requested_at }}</td>
+          <td>
+            <form method="POST" action="{{ url_for('admin.approve_reset', request_id=req.request_id) }}" style="display:inline;">
+              <button type="submit" class="btn btn-sm btn-success">Approve & Reset</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
 
+<!-- Whitelist & Provision Login -->
 {% if caps.is_chief or caps.admin_department %}
 <div class="card">
-  <div class="card-title">Pending Password Reset Requests {% if pending_resets %}({{ pending_resets|length }}){% endif %}</div>
-  {% if pending_resets %}
-    {% for r in pending_resets %}
-    <div class="evidence-row" style="align-items:center;">
-      <span class="ev-meta">
-        <div>{{ r.full_name }} <span class="muted">({{ r.username }})</span></div>
-        <div class="ev-hash">Requested {{ r.requested_at }}</div>
-      </span>
-      <form method="POST" action="{{ url_for('admin.approve_reset', request_id=r.request_id) }}">
-        <button type="submit" class="btn btn-sm btn-success">Approve &amp; Generate Password</button>
-      </form>
-    </div>
-    {% endfor %}
-  {% else %}
-    <p class="muted">No pending requests you're authorized to approve.</p>
-  {% endif %}
-</div>
-{% endif %}
-
-{% if caps.is_chief or caps.admin_department %}
-<div class="grid-2">
-  <div class="card">
-    <div class="card-title">Whitelist &amp; Provision Login</div>
-    <form method="POST" action="{{ url_for('admin.whitelist') }}" id="whitelist-form">
-      <div class="field">
-        <label>Identity</label>
-        <div style="display:flex; gap:1.25rem; font-size:0.85rem; font-weight:400; margin-top:0.3rem;">
-          <label style="display:inline-flex; align-items:center; gap:0.4rem; font-weight:400;">
-            <input type="radio" name="identity_mode" value="generate" checked onchange="toggleIdentityFields()" style="width:auto;">
-            Generate a new identity automatically
-          </label>
-          <label style="display:inline-flex; align-items:center; gap:0.4rem; font-weight:400;">
-            <input type="radio" name="identity_mode" value="existing" onchange="toggleIdentityFields()" style="width:auto;">
-            Use an existing address
-          </label>
+  <div class="card-header">
+    <span>👤</span> Whitelist & Provision Login
+  </div>
+  <div class="card-body">
+    <form method="POST" action="{{ url_for('admin.whitelist') }}">
+      <div class="grid grid-2" style="gap: 1rem;">
+        <div class="form-group">
+          <label class="form-label">Full Name <span class="required">*</span></label>
+          <input type="text" name="name" class="form-input" placeholder="e.g., John Doe" required>
         </div>
-        <div class="hint">Automatic generation creates a new keystore on this machine and a random 32-character passphrase, stored under <code>personal-keystores/&lt;username&gt;/</code>.</div>
-      </div>
-
-      <div id="existing-identity-fields" style="display:none;">
-        <div class="field">
-          <label for="address">Existing On-chain Address</label>
-          <input type="text" id="address" name="address" placeholder="0x...">
-        </div>
-        <div class="field">
-          <label for="keystore_dir">Existing Keystore Directory</label>
-          <input type="text" id="keystore_dir" name="keystore_dir" placeholder="./personal-keystores/name">
+        <div class="form-group">
+          <label class="form-label">Role <span class="required">*</span></label>
+          <input type="text" name="role" class="form-input" placeholder="e.g., Detective, Forensic Analyst" required>
         </div>
       </div>
 
-      <div class="field">
-        <label for="name">Full Name</label>
-        <input type="text" id="name" name="name" required>
+      <div class="grid grid-2" style="gap: 1rem;">
+        <div class="form-group">
+          <label class="form-label">Badge ID <span class="required">*</span></label>
+          <input type="text" name="badge" class="form-input" placeholder="e.g., D-001" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Portal Username <span class="required">*</span></label>
+          <input type="text" name="username" class="form-input" placeholder="e.g., det_john" required>
+        </div>
       </div>
-      <div class="field">
-        <label for="role">Role</label>
-        <input type="text" id="role" name="role" placeholder="e.g. Detective, Forensic Analyst" required>
-      </div>
-      <div class="field">
-        <label for="badge">Badge ID</label>
-        <input type="text" id="badge" name="badge" required>
-      </div>
+
       {% if caps.is_chief %}
-      <div class="field">
-        <label for="department">Department</label>
-        <select id="department" name="department" onchange="toggleAdminCheckbox()">
-          <option value="None">None (e.g. Prosecutor)</option>
+      <div class="form-group">
+        <label class="form-label">Department</label>
+        <select name="department" class="form-select">
+          <option value="None">None (e.g., Prosecutor)</option>
           <option value="Police">Police</option>
           <option value="ForensicLab">Forensic Lab</option>
         </select>
+        <p class="form-help">Department is inferred automatically for Department Admins.</p>
       </div>
-      <div class="field" id="also-appoint-admin-field" style="display:none;">
-        <label style="display:inline-flex; align-items:center; gap:0.4rem; font-weight:400;">
-          <input type="checkbox" name="also_appoint_admin" style="width:auto;">
-          Also appoint as Department Admin for this department
+
+      <div class="form-group">
+        <label class="form-check">
+          <input type="checkbox" name="also_appoint_admin">
+          <span>
+            <strong>Also appoint as Department Admin</strong><br>
+            <small class="muted">Grants admin capability and Guardian status</small>
+          </span>
         </label>
-        <div class="hint">Without this, they're whitelisted as a regular investigator in that department only - not an admin. This grants admin capability (and Guardian status) in the same step.</div>
       </div>
-      {% else %}
-      <p class="hint" style="margin-bottom:1rem;">Department is inferred automatically as your own ({{ caps.admin_department }}).</p>
       {% endif %}
-      <div class="field">
-        <label for="username">Portal Username</label>
-        <input type="text" id="username" name="username" required>
+
+      <div class="form-group">
+        <label class="form-label">Fund New Account (ETH)</label>
+        <input type="number" name="fund_amount" class="form-input" placeholder="5" min="0" step="0.1" value="5">
+        <p class="form-help">A freshly generated address has 0 ETH and can't pay gas for its first transaction.</p>
       </div>
-      <div class="field">
-        <label for="fund_amount">Fund New Account (ETH)</label>
-        <input type="text" id="fund_amount" name="fund_amount" value="1" placeholder="Leave blank to skip">
-        <div class="hint">A freshly generated address has 0 ETH and can't pay gas for its own first transaction.</div>
+
+      <div class="form-group">
+        <label class="form-label">Identity Mode</label>
+        <div class="flex gap-4">
+          <label class="form-check">
+            <input type="radio" name="identity_mode" value="generate" checked>
+            <span>Generate a new identity automatically</span>
+          </label>
+          <label class="form-check">
+            <input type="radio" name="identity_mode" value="existing">
+            <span>Use an existing address</span>
+          </label>
+        </div>
       </div>
-      <button type="submit" class="btn">Whitelist &amp; Create Login</button>
+
+      <div id="existing_identity_fields" style="display: none;">
+        <div class="grid grid-2" style="gap: 1rem;">
+          <div class="form-group">
+            <label class="form-label">Ethereum Address</label>
+            <input type="text" name="address" class="form-input" placeholder="0x...">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Keystore Directory</label>
+            <input type="text" name="keystore_dir" class="form-input" placeholder="path/to/keystore">
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary">Whitelist & Create Login</button>
     </form>
   </div>
+</div>
+{% endif %}
 
-  <div class="card">
-    <div class="card-title">Suspend / Reinstate</div>
-    <p class="muted" style="font-size:0.85rem;">
+<!-- Suspend / Reinstate -->
+{% if caps.is_chief or caps.admin_department %}
+<div class="card">
+  <div class="card-header">
+    <span>⚠️</span> Suspend / Reinstate
+  </div>
+  <div class="card-body">
+    <p class="muted" style="margin-bottom: 1rem;">
       {% if caps.is_chief %}
         As Chief, this works on any investigator.
       {% else %}
-        As {{ caps.admin_department }} Department Admin, this only works on investigators in your own department — the contract enforces this regardless of what address you enter.
+        As {{ caps.admin_department }} Department Admin, this only works on investigators in your own department.
       {% endif %}
     </p>
-    <form method="POST" action="{{ url_for('admin.suspend') }}" style="margin-bottom:1rem;">
-      <div class="field">
-        <label for="suspend_address">Address to Suspend</label>
-        <input type="text" id="suspend_address" name="address" placeholder="0x..." required>
+
+    <form method="POST" action="{{ url_for('admin.suspend') }}" style="margin-bottom: 2rem;">
+      <div class="grid grid-2" style="gap: 1rem;">
+        <div class="form-group">
+          <label class="form-label">Address to Suspend</label>
+          <input type="text" name="address" class="form-input" placeholder="0x..." required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Replacement Detective Address <span class="required">*</span></label>
+          <input type="text" name="replacement_address" class="form-input" placeholder="0x..." required>
+          <p class="form-help">All evidence custody will be transferred to this detective.</p>
+        </div>
       </div>
-      <button type="submit" class="btn btn-danger btn-sm">Suspend</button>
+      <button type="submit" class="btn btn-danger">Suspend & Transfer Custody</button>
     </form>
+
+    <hr style="border: none; border-top: 1px solid var(--border-light); margin: 1.5rem 0;">
+
     <form method="POST" action="{{ url_for('admin.reinstate') }}">
-      <div class="field">
-        <label for="reinstate_address">Address to Reinstate</label>
-        <input type="text" id="reinstate_address" name="address" placeholder="0x..." required>
+      <div class="form-group">
+        <label class="form-label">Address to Reinstate</label>
+        <input type="text" name="address" class="form-input" placeholder="0x..." required>
       </div>
-      <button type="submit" class="btn btn-success btn-sm">Reinstate</button>
+      <button type="submit" class="btn btn-success">Reinstate</button>
     </form>
   </div>
 </div>
 {% endif %}
 
+<!-- Chief Only Sections -->
 {% if caps.is_chief %}
+<!-- Appoint Department Admin -->
 <div class="card">
-  <div class="card-title">Appoint Department Admin</div>
-  <p class="muted" style="font-size:0.85rem;">The address must already be a whitelisted investigator.</p>
-  <form method="POST" action="{{ url_for('admin.appoint_admin') }}" style="display:flex; gap:0.6rem; align-items:flex-end;">
-    <div class="field" style="flex:1; margin-bottom:0;">
-      <label for="admin_address">Address</label>
-      <input type="text" id="admin_address" name="address" placeholder="0x..." required>
-    </div>
-    <div class="field" style="margin-bottom:0;">
-      <label for="admin_department">Department</label>
-      <select id="admin_department" name="department">
-        <option value="Police">Police</option>
-        <option value="ForensicLab">Forensic Lab</option>
-      </select>
-    </div>
-    <button type="submit" class="btn btn-outline">Appoint</button>
-  </form>
+  <div class="card-header">
+    <span>🏛️</span> Appoint Department Admin
+  </div>
+  <div class="card-body">
+    <p class="muted" style="margin-bottom: 1rem;">The address must already be a whitelisted investigator.</p>
+    <form method="POST" action="{{ url_for('admin.appoint_admin') }}">
+      <div class="grid grid-2" style="gap: 1rem;">
+        <div class="form-group">
+          <label class="form-label">Address</label>
+          <input type="text" name="address" class="form-input" placeholder="0x..." required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Department</label>
+          <select name="department" class="form-select" required>
+            <option value="">Select department...</option>
+            <option value="Police">Police</option>
+            <option value="ForensicLab">Forensic Lab</option>
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary">Appoint</button>
+    </form>
+  </div>
+</div>
+
+<!-- Chief Faucet -->
+<div class="card" style="border-color: var(--accent-300);">
+  <div class="card-header" style="background: linear-gradient(135deg, var(--accent-50), var(--accent-100));">
+    <span>💰</span> Chief Faucet (Self-Funding)
+  </div>
+  <div class="card-body">
+    <p class="muted" style="margin-bottom: 1rem;">
+      As Chief, you can fund your own account from the node faucet (mining account).
+    </p>
+    <form method="POST" action="{{ url_for('admin.fund_self') }}">
+      <div class="form-group">
+        <label class="form-label">Amount (ETH)</label>
+        <input type="number" name="amount" class="form-input" placeholder="50" min="1" max="1000" value="50">
+        <p class="form-help">Maximum 1000 ETH per request.</p>
+      </div>
+      <button type="submit" class="btn btn-accent">Request Faucet Funding</button>
+    </form>
+  </div>
+</div>
+
+<!-- Whitelist Judge -->
+<div class="card">
+  <div class="card-header">
+    <span>⚖️</span> Whitelist Judge
+  </div>
+  <div class="card-body">
+    <form method="POST" action="{{ url_for('admin.whitelist_judge') }}">
+      <div class="grid grid-2" style="gap: 1rem;">
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input type="text" name="judge_name" class="form-input" placeholder="e.g., Justice Amina" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Badge/Bench ID</label>
+          <input type="text" name="judge_badge" class="form-input" placeholder="e.g., J-001" required>
+        </div>
+      </div>
+      <div class="grid grid-2" style="gap: 1rem;">
+        <div class="form-group">
+          <label class="form-label">Portal Username</label>
+          <input type="text" name="judge_username" class="form-input" placeholder="e.g., judge_amina" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Fund New Account (ETH)</label>
+          <input type="number" name="judge_fund_amount" class="form-input" placeholder="5" min="0" step="0.1" value="5">
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary">Whitelist Judge & Create Login</button>
+    </form>
+  </div>
+</div>
+
+<!-- Appoint Chief Justice -->
+<div class="card">
+  <div class="card-header">
+    <span>👑</span> Appoint Chief Justice
+  </div>
+  <div class="card-body">
+    <p class="muted" style="margin-bottom: 1rem;">Must already be a whitelisted judge. Enter their address directly.</p>
+    <form method="POST" action="{{ url_for('admin.appoint_chief_justice') }}">
+      <div class="form-group">
+        <label class="form-label">Judge's Address</label>
+        <input type="text" name="chief_justice_address" class="form-input" placeholder="0x..." required>
+      </div>
+      <button type="submit" class="btn btn-primary">Appoint</button>
+    </form>
+  </div>
+</div>
+
+<!-- Remove Judge -->
+<div class="card">
+  <div class="card-header">
+    <span>🗑️</span> Remove Judge
+  </div>
+  <div class="card-body">
+    <form method="POST" action="{{ url_for('admin.remove_judge') }}">
+      <div class="form-group">
+        <label class="form-label">Judge's Address</label>
+        <input type="text" name="remove_judge_address" class="form-input" placeholder="0x..." required>
+      </div>
+      <button type="submit" class="btn btn-danger">Remove Judge</button>
+    </form>
+  </div>
 </div>
 {% endif %}
 
+<!-- Top Up Account Balance -->
 {% if caps.is_chief or caps.admin_department %}
 <div class="card">
-  <div class="card-title">Top Up Account Balance</div>
-  <p class="muted" style="font-size:0.85rem;">For topping up any address directly - e.g. a Department Admin's own account if it started at 0 ETH.</p>
-  <form method="POST" action="{{ url_for('admin.fund') }}" style="display:flex; gap:0.6rem; align-items:flex-end;">
-    <div class="field" style="flex:1; margin-bottom:0;">
-      <label for="fund_address">Address</label>
-      <input type="text" id="fund_address" name="fund_address" placeholder="0x..." required>
-    </div>
-    <div class="field" style="margin-bottom:0;">
-      <label for="fund_amount">Amount (ETH)</label>
-      <input type="text" id="fund_amount" name="fund_amount" value="10" required>
-    </div>
-    <button type="submit" class="btn btn-outline">Send</button>
-  </form>
-</div>
-{% endif %}
-
-{% if caps.is_chief %}
-<div class="card">
-  <div class="card-title">Whitelist Judge</div>
-  <form method="POST" action="{{ url_for('admin.whitelist_judge') }}">
-    <div class="field">
-      <label>Identity</label>
-      <div style="display:flex; gap:1.25rem; font-size:0.85rem; font-weight:400; margin-top:0.3rem;">
-        <label style="display:inline-flex; align-items:center; gap:0.4rem; font-weight:400;">
-          <input type="radio" name="judge_identity_mode" value="generate" checked onchange="toggleJudgeIdentityFields()" style="width:auto;">
-          Generate a new identity automatically
-        </label>
-        <label style="display:inline-flex; align-items:center; gap:0.4rem; font-weight:400;">
-          <input type="radio" name="judge_identity_mode" value="existing" onchange="toggleJudgeIdentityFields()" style="width:auto;">
-          Use an existing address
-        </label>
-      </div>
-    </div>
-
-    <div id="judge-existing-identity-fields" style="display:none;">
-      <div class="field">
-        <label for="judge_address">Existing On-chain Address</label>
-        <input type="text" id="judge_address" name="judge_address" placeholder="0x...">
-      </div>
-      <div class="field">
-        <label for="judge_keystore_dir">Existing Keystore Directory</label>
-        <input type="text" id="judge_keystore_dir" name="judge_keystore_dir" placeholder="./personal-keystores/name">
-      </div>
-      <div class="field">
-        <label for="judge_passphrase_file">Passphrase File</label>
-        <input type="text" id="judge_passphrase_file" name="judge_passphrase_file" placeholder="./personal-keystores/name/passphrase.txt">
-        <div class="hint">Leave blank only if this keystore uses the shared node passphrase - most personal keystores don't.</div>
-      </div>
-    </div>
-
-    <div class="field">
-      <label for="judge_name">Full Name</label>
-      <input type="text" id="judge_name" name="judge_name" required>
-    </div>
-    <div class="field">
-      <label for="judge_badge">Badge / Bench ID</label>
-      <input type="text" id="judge_badge" name="judge_badge" required>
-    </div>
-    <div class="field">
-      <label for="judge_username">Portal Username</label>
-      <input type="text" id="judge_username" name="judge_username" required>
-    </div>
-    <div class="field">
-      <label for="judge_fund_amount">Fund New Account (ETH)</label>
-      <input type="text" id="judge_fund_amount" name="judge_fund_amount" value="5" placeholder="Leave blank to skip">
-    </div>
-    <button type="submit" class="btn">Whitelist Judge &amp; Create Login</button>
-  </form>
-</div>
-
-<div class="grid-2">
-  <div class="card">
-    <div class="card-title">Appoint Chief Justice</div>
-    <p class="muted" style="font-size:0.85rem;">Must already be a whitelisted judge. Enter their address directly.</p>
-    <form method="POST" action="{{ url_for('admin.appoint_chief_justice') }}" style="display:flex; gap:0.6rem; align-items:flex-end;">
-      <div class="field" style="flex:1; margin-bottom:0;">
-        <label for="chief_justice_address">Judge's Address</label>
-        <input type="text" id="chief_justice_address" name="chief_justice_address" placeholder="0x..." required>
-      </div>
-      <button type="submit" class="btn btn-outline">Appoint</button>
-    </form>
+  <div class="card-header">
+    <span>💳</span> Top Up Account Balance
   </div>
-
-  <div class="card">
-    <div class="card-title">Remove Judge</div>
-    <form method="POST" action="{{ url_for('admin.remove_judge') }}" style="display:flex; gap:0.6rem; align-items:flex-end;">
-      <div class="field" style="flex:1; margin-bottom:0;">
-        <label for="remove_judge_address">Judge's Address</label>
-        <input type="text" id="remove_judge_address" name="remove_judge_address" placeholder="0x..." required>
+  <div class="card-body">
+    <p class="muted" style="margin-bottom: 1rem;">For topping up any address directly.</p>
+    <form method="POST" action="{{ url_for('admin.fund') }}">
+      <div class="grid grid-2" style="gap: 1rem;">
+        <div class="form-group">
+          <label class="form-label">Address</label>
+          <input type="text" name="fund_address" class="form-input" placeholder="0x..." required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Amount (ETH)</label>
+          <input type="number" name="fund_amount" class="form-input" placeholder="10" min="0.1" step="0.1" value="10" required>
+        </div>
       </div>
-      <button type="submit" class="btn btn-danger">Remove</button>
+      <button type="submit" class="btn btn-primary">Send</button>
     </form>
   </div>
 </div>
 {% endif %}
 
-<!-- ============================================================
-     GUARDIAN GOVERNANCE (Chief Rotation)
-     Visible to: any Guardian, the Chief Justice, and the Chief.
-     Fixed from the old version, which excluded the Chief Justice
-     entirely (they have no admin_department) and which nested the
-     resignation card inside this block by mistake.
-     ============================================================ -->
-{% if caps.is_guardian or caps.is_chief_justice or caps.is_chief %}
+<!-- Guardian Governance -->
+{% if caps.is_guardian or caps.is_chief_justice %}
 <div class="card">
-  <div class="card-title">Guardian Governance (Emergency Chief Rotation)</div>
-  <p class="muted" style="font-size:0.85rem;">
-    A 2-of-3 Guardian quorum (Police Admin, Forensic Lab Admin, Chief Justice) can force
-    a Chief rotation with no cooperation from the sitting Chief. Every proposal, approval,
-    and execution is a permanent, individually-attributable on-chain event.
-  </p>
+  <div class="card-header">
+    <span>🛡️</span> Guardian Governance (Emergency Chief Rotation)
+  </div>
+  <div class="card-body">
+    <p class="muted" style="margin-bottom: 1rem;">
+      A 2-of-3 Guardian quorum (Police Admin, Forensic Lab Admin, Chief Justice) can force a Chief rotation 
+      with no cooperation from the sitting Chief.
+    </p>
 
-  {% if proposal_status and proposal_status.is_active %}
-    <div class="card" style="background:#20242f; margin-bottom:1rem;">
-      <dl class="kv">
-        <dt>Proposed New Chief</dt><dd class="hash">{{ proposal_status.proposed_chief }}</dd>
-        <dt>Approvals</dt><dd>{{ proposal_status.approvals }} / {{ proposal_status.threshold }}</dd>
-      </dl>
-    </div>
-
-    {% if caps.is_guardian %}
-      <p class="muted" style="font-size:0.8rem;">
-        If you already approved this proposal, clicking Approve again will
-        simply fail on-chain with "Already approved" - the contract itself
-        prevents double-voting per address.
+    {% if proposal_status and proposal_status.is_active %}
+    <div class="alert alert-warning">
+      <div class="alert-title">Current Proposal</div>
+      <p style="margin: 0 0 0.5rem 0;">
+        <strong>Proposed New Chief:</strong> <code>{{ proposal_status.proposed_chief }}</code><br>
+        <strong>Approvals:</strong> {{ proposal_status.approvals }}/{{ proposal_status.threshold }}
       </p>
-      <div style="display:flex; gap:0.6rem;">
-        <form method="POST" action="{{ url_for('admin.guardian_approve') }}">
-          <button type="submit" class="btn btn-success">Approve Rotation</button>
-        </form>
+      
+      {% if is_proposer %}
+        <p class="muted" style="margin-bottom: 0.5rem;">You proposed this rotation and have already approved it.</p>
         <form method="POST" action="{{ url_for('admin.guardian_cancel') }}">
           <button type="submit" class="btn btn-danger">Cancel Proposal</button>
         </form>
-      </div>
+      {% else %}
+        <div class="btn-row">
+          <form method="POST" action="{{ url_for('admin.guardian_approve') }}">
+            <button type="submit" class="btn btn-success">Approve Rotation</button>
+          </form>
+          <form method="POST" action="{{ url_for('admin.guardian_cancel') }}">
+            <button type="submit" class="btn btn-danger">Cancel Proposal</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
     {% else %}
-      <p class="muted" style="font-size:0.85rem;">Only Guardians may approve or cancel this proposal.</p>
-    {% endif %}
-
-  {% else %}
-    <p class="muted" style="font-size:0.85rem;">No active rotation proposal.</p>
-    {% if caps.is_guardian %}
-    <form method="POST" action="{{ url_for('admin.guardian_propose') }}" style="display:flex; gap:0.6rem; align-items:flex-end;">
-      <div class="field" style="flex:1; margin-bottom:0;">
-        <label for="new_chief">Propose New Chief Address</label>
-        <input type="text" id="new_chief" name="new_chief" placeholder="0x..." required>
+    <form method="POST" action="{{ url_for('admin.guardian_propose') }}">
+      <div class="form-group">
+        <label class="form-label">Propose New Chief Address</label>
+        <input type="text" name="new_chief" class="form-input" placeholder="0x..." required>
       </div>
-      <button type="submit" class="btn">Propose</button>
+      <button type="submit" class="btn btn-accent">Propose</button>
     </form>
     {% endif %}
-  {% endif %}
-</div>
-{% endif %}
-
-<!-- ============================================================
-     VOLUNTARY RESIGNATION & SUCCESSION
-     Strictly Chief-only. Previously this was nested inside the
-     Guardian card and visible to Department Admins - fixed.
-     ============================================================ -->
-{% if caps.is_chief %}
-<div class="card" style="border-color:#721c24; background:#1a0f12;">
-  <div class="card-title" style="border-color:#3a1418; color:#f8d7da; display:flex; justify-content:space-between; align-items:center;">
-    <span>Voluntary Resignation &amp; Succession</span>
-    <span class="chip chip-danger">IRREVERSIBLE ACTION</span>
   </div>
-  <p class="muted" style="font-size:0.85rem;">
-    Executing voluntary resignation permanently yields on-chain Chief privileges to the
-    designated successor:
-    <strong>(1)</strong> Contract executive control transfers on-chain,
-    <strong>(2)</strong> your current portal account is deactivated, and
-    <strong>(3)</strong> your Ethereum address is permanently blacklisted against all
-    future registrations.
-  </p>
-  <form action="{{ url_for('admin.resign_chief') }}" method="POST"
-        onsubmit="return confirm('CRITICAL: This permanently relinquishes Chief authority, deactivates your account, and blacklists your address. Proceed?');">
-    <div class="field">
-      <label for="successor_address">Designated Successor Address (Whitelisted Judge/Official)</label>
-      <input type="text" id="successor_address" name="successor_address" placeholder="0x..." required>
-    </div>
-    <div class="field">
-      <label for="resignation_statement">Formal Declaration / Reason for Stepping Down</label>
-      <input type="text" id="resignation_statement" name="resignation_statement" placeholder="Official statement..." required>
-    </div>
-    <button type="submit" class="btn btn-danger">Relinquish Office &amp; Transfer Chief Authority</button>
-  </form>
 </div>
 {% endif %}
 
-<script>
-function toggleIdentityFields() {
-  var existing = document.querySelector('input[name="identity_mode"][value="existing"]').checked;
-  var box = document.getElementById('existing-identity-fields');
-  box.style.display = existing ? 'block' : 'none';
-  document.getElementById('address').required = existing;
-  document.getElementById('keystore_dir').required = existing;
-}
-function toggleAdminCheckbox() {
-  var dept = document.getElementById('department');
-  var box = document.getElementById('also-appoint-admin-field');
-  if (!dept || !box) return;
-  box.style.display = (dept.value === 'Police' || dept.value === 'ForensicLab') ? 'block' : 'none';
-}
-function toggleJudgeIdentityFields() {
-  var existing = document.querySelector('input[name="judge_identity_mode"][value="existing"]').checked;
-  var box = document.getElementById('judge-existing-identity-fields');
-  box.style.display = existing ? 'block' : 'none';
-  document.getElementById('judge_address').required = existing;
-  document.getElementById('judge_keystore_dir').required = existing;
-}
-</script>
+<!-- Voluntary Resignation (Chief Only) -->
+{% if caps.is_chief %}
+<div class="card" style="border-color: var(--danger-border);">
+  <div class="card-header" style="background: linear-gradient(135deg, var(--danger-bg), #fecaca); color: var(--danger);">
+    <span>⚠️</span> Voluntary Resignation
+  </div>
+  <div class="card-body">
+    <div class="alert alert-danger">
+      <div class="alert-title">IRREVERSIBLE ACTION</div>
+      <p style="margin: 0;">
+        Executing voluntary resignation permanently yields on-chain Chief privileges to the designated successor. 
+        Your current portal account is deactivated, and your Ethereum address is permanently blacklisted.
+      </p>
+    </div>
 
+    <form method="POST" action="{{ url_for('admin.resign_chief') }}">
+      <div class="form-group">
+        <label class="form-label">Designated Successor (Judge/Official)</label>
+        <input type="text" name="successor_address" class="form-input" placeholder="0x..." required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Formal Declaration</label>
+        <textarea name="resignation_statement" class="form-textarea" placeholder="I hereby formally resign..." required></textarea>
+      </div>
+      <button type="submit" class="btn btn-danger btn-lg">Relinquish & Transfer Chief Authority</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // Toggle existing identity fields
+  const identityRadios = document.querySelectorAll('input[name="identity_mode"]');
+  const existingFields = document.getElementById('existing_identity_fields');
+  
+  identityRadios.forEach(radio => {
+    radio.addEventListener('change', function() {
+      if (this.value === 'existing') {
+        existingFields.style.display = 'block';
+      } else {
+        existingFields.style.display = 'none';
+      }
+    });
+  });
+});
+</script>
 {% endblock %}

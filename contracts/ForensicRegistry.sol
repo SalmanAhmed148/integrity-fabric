@@ -1241,4 +1241,80 @@ contract ForensicRegistry {
     function checkAuthorization(address _address) public view returns (bool) {
         return isWhitelisted[_address];
     }
+    
+    // ============ Emergency Custody Transfer (for Suspensions) ============
+
+    /**
+     * @dev Emergency custody transfer when current custodian is suspended.
+     * Only callable by Chief or Department Admin.
+     * Used to prevent evidence from being orphaned when a user is suspended.
+     */
+    function emergencyTransferCustody(
+        uint256 _evidenceId,
+        address _newCustodian,
+        string memory _reason
+    ) external {
+        require(
+            msg.sender == chief || departmentAdminOf[msg.sender] != Department.None,
+            "Only Chief or Department Admin"
+        );
+        require(_evidenceId > 0 && _evidenceId <= evidenceCount, "Evidence does not exist");
+        require(isWhitelisted[_newCustodian], "New custodian must be whitelisted");
+        require(
+            !isWhitelisted[evidenceRegistry[_evidenceId].currentCustodian],
+            "Current custodian is not suspended"
+        );
+
+        Evidence storage evidence = evidenceRegistry[_evidenceId];
+        address oldCustodian = evidence.currentCustodian;
+
+        // Record the emergency transfer in custody history
+        custodyHistory[_evidenceId].push(CustodyTransfer({
+            evidenceId: _evidenceId,
+            from: oldCustodian,
+            to: _newCustodian,
+            timestamp: block.timestamp,
+            reason: string(abi.encodePacked("[EMERGENCY] ", _reason))
+        }));
+
+        evidence.currentCustodian = _newCustodian;
+
+        // Clear any pending transfers
+        if (pendingTransfers[_evidenceId].exists) {
+            delete pendingTransfers[_evidenceId];
+            evidence.status = "Active";
+        }
+
+        emit CustodyTransferred(_evidenceId, oldCustodian, _newCustodian, block.timestamp, _reason);
+    }
+
+    /**
+     * @dev Get all evidence IDs where the given address is current custodian.
+     * Used for bulk custody operations during suspension.
+     */
+    function getEvidenceByCustodian(address _custodian) external view returns (uint256[] memory) {
+        uint256 count = 0;
+        for (uint256 i = 1; i <= evidenceCount; i++) {
+            if (evidenceRegistry[i].currentCustodian == _custodian) {
+                count++;
+            }
+        }
+
+        uint256[] memory result = new uint256[](count);
+        uint256 index = 0;
+        for (uint256 i = 1; i <= evidenceCount; i++) {
+            if (evidenceRegistry[i].currentCustodian == _custodian) {
+                result[index] = i;
+                index++;
+            }
+        }
+        return result;
+    }
+
+    /**
+     * @dev Check if an address is a Department Admin.
+     */
+    function isDepartmentAdmin(address _addr) external view returns (bool) {
+        return departmentAdminOf[_addr] != Department.None;
+    }
 }

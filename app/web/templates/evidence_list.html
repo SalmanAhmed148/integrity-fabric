@@ -5,60 +5,98 @@
 <div class="page-header">
   <div>
     <span class="eyebrow">Registry</span>
-    <h1>Evidence</h1>
+    <h1>Evidence Registry</h1>
+    <p class="muted">Browse and search all evidence records on the blockchain</p>
+  </div>
+  <a href="{{ url_for('portal.submit_evidence') }}" class="btn btn-primary">+ Submit Evidence</a>
+</div>
+
+<!-- Search Card -->
+<div class="card">
+  <div class="card-body">
+    <form method="GET" action="{{ url_for('portal.evidence_list') }}" class="flex gap-3 items-end">
+      <div class="form-group" style="flex: 1; margin-bottom: 0;">
+        <label class="form-label">Filter by Case ID</label>
+        <input type="text" name="case" value="{{ search_case }}" class="form-input" placeholder="Enter Case ID (e.g., CASE-2026-001)">
+      </div>
+      <button type="submit" class="btn btn-primary">Search</button>
+      {% if search_case %}
+      <a href="{{ url_for('portal.evidence_list') }}" class="btn btn-outline">Clear</a>
+      {% endif %}
+    </form>
   </div>
 </div>
 
+<!-- Evidence Table -->
 <div class="card">
-  <form method="GET" style="display:flex; gap:0.6rem; align-items:flex-end;">
-    <div class="field" style="flex:1; margin-bottom:0;">
-      <label for="case">Filter by Case ID</label>
-      <input type="text" id="case" name="case" value="{{ search_case }}" placeholder="Leave blank to show most recent">
-    </div>
-    <button type="submit" class="btn btn-outline">Search</button>
-    {% if search_case %}<a href="{{ url_for('portal.evidence_list') }}" class="btn btn-outline">Clear</a>{% endif %}
-  </form>
-</div>
-
-<div class="card">
-  {% if error %}
-    <p class="muted">{{ error }}</p>
-  {% elif items %}
-    {% for ev in items %}
-    <div class="evidence-row" style="display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 0; border-bottom: 1px solid var(--rule, #334155);">
-      <div style="display: flex; align-items: center; gap: 1rem;">
-        <a class="ev-id" href="{{ url_for('portal.evidence_detail', evidence_id=ev.id) }}" style="font-weight: 600; text-decoration: none; color: inherit;">#{{ ev.id }}</a>
-        <span class="ev-meta">
-          <div class="ev-case">
-            <a href="{{ url_for('portal.case_report', case_id=ev.case_id) }}" style="color: #38bdf8; text-decoration: underline;">{{ ev.case_id }}</a>
-          </div>
-          <div class="ev-hash" style="font-family: var(--font-mono, monospace); font-size: 0.8rem; color: #94a3b8;">{{ ev.file_hash[:24] }}&hellip;</div>
-        </span>
-      </div>
-      <div>
-        {% if ev.status == 'TransferPending' %}
-          <span style="background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">TRANSFER PENDING</span>
-        {% elif (ev.legal_status|upper) in ['LEGALLYSUPPRESSED', 'SUPPRESSED'] %}
-          <span style="background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">LEGALLY SUPPRESSED</span>
-        {% elif (ev.legal_status|upper) in ['CASECLOSED', 'CLOSED'] %}
-          <span style="background: rgba(148, 163, 184, 0.15); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">CASE CLOSED</span>
-        {% elif (ev.legal_status|upper) in ['SUBMITTEDTOCOURT', 'SUBMITTED'] %}
-          <span style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">SUBMITTED TO COURT</span>
-        {% else %}
-          <span style="background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35); padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase;">ACTIVE</span>
-        {% endif %}
-      </div>
-    </div>
-    {% endfor %}
+  <div class="card-header">
+    <span>📋</span> Evidence Records
+  </div>
+  
+  {% if items %}
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>Exhibit #</th>
+          <th>Case ID</th>
+          <th>File Hash (SHA-256)</th>
+          <th>Legal Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ev in items %}
+        <tr>
+          <td>
+            <strong>#{{ ev.id }}</strong>
+          </td>
+          <td>
+            <code>{{ ev.case_id }}</code>
+          </td>
+          <td>
+            <span class="hash">{{ ev.file_hash[:32] }}...</span>
+          </td>
+          <td>
+            {% if ev.legal_status == 'Active' %}
+              <span class="chip chip-active">Active</span>
+            {% elif ev.legal_status == 'SubmittedToCourt' %}
+              <span class="chip chip-pending">Submitted to Court</span>
+            {% elif ev.legal_status == 'LegallySuppressed' %}
+              <span class="chip chip-danger">Legally Suppressed</span>
+            {% elif ev.legal_status == 'CaseClosed' %}
+              <span class="chip chip-neutral">Case Closed</span>
+            {% else %}
+              <span class="chip chip-neutral">{{ ev.legal_status }}</span>
+            {% endif %}
+          </td>
+          <td>
+            <a href="{{ url_for('portal.evidence_detail', evidence_id=ev.id) }}" class="btn btn-sm btn-outline">View Details</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% else %}
-    <div class="empty-state">
-      {% if search_case %}
-        No evidence found for case <strong>{{ search_case }}</strong>.
-      {% else %}
-        No evidence submitted yet. <a href="{{ url_for('portal.submit_evidence') }}">Submit the first item.</a>
+  <div class="card-body">
+    <div class="text-center" style="padding: 3rem;">
+      <div style="font-size: 3rem; margin-bottom: 1rem; opacity: 0.3;">📁</div>
+      <h3 style="color: var(--text-secondary);">No Evidence Found</h3>
+      <p class="muted">{% if search_case %}No evidence matches Case ID: <strong>{{ search_case }}</strong>{% else %}No evidence records available yet.{% endif %}</p>
+      {% if not search_case %}
+      <a href="{{ url_for('portal.submit_evidence') }}" class="btn btn-primary" style="margin-top: 1rem;">Submit First Evidence</a>
       {% endif %}
     </div>
+  </div>
   {% endif %}
 </div>
+
+{% if error %}
+<div class="alert alert-danger">
+  <div class="alert-title">⚠ Error</div>
+  <p style="margin: 0;">{{ error }}</p>
+</div>
+{% endif %}
 
 {% endblock %}

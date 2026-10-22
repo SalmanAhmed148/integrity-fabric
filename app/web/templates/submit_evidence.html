@@ -6,27 +6,174 @@
   <div>
     <span class="eyebrow">New Submission</span>
     <h1>Submit Evidence</h1>
+    <p class="muted">Record digital evidence on the blockchain with cryptographic integrity</p>
   </div>
 </div>
 
-<div class="card" style="max-width: 560px;">
-  <p class="muted" style="margin-top:0; font-size: 0.85rem;">
-    The file is hashed (SHA-256), encrypted (AES-256-GCM), pinned to IPFS,
-    and the hash + case ID are recorded on-chain under your signature —
-    all in one step.
-  </p>
-  <form method="POST" enctype="multipart/form-data">
-    <div class="field">
-      <label for="case_id">Case ID</label>
-      <input type="text" id="case_id" name="case_id" value="{{ case_id }}" placeholder="CASE-2026-0417" required>
+<div class="grid grid-2">
+  <!-- Submission Form -->
+  <div class="card">
+    <div class="card-header">
+      <span>📤</span> Evidence Details
     </div>
-    <div class="field">
-      <label for="evidence_file">Evidence File</label>
-      <input type="file" id="evidence_file" name="evidence_file" required>
-      <div class="hint">Any file type. Large files may take a moment to hash and upload.</div>
+    <div class="card-body">
+      <form method="POST" enctype="multipart/form-data">
+        <div class="form-group">
+          <label class="form-label">Case ID <span class="required">*</span></label>
+          <input type="text" name="case_id" value="{{ case_id }}" class="form-input" placeholder="e.g., CASE-2026-001" required>
+          <p class="form-help">Enter the official case identifier for this evidence</p>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Evidence File <span class="required">*</span></label>
+          <div class="form-file">
+            <input type="file" name="evidence_file" id="evidence_file" required>
+            <label for="evidence_file" class="form-file-label">
+              <span class="form-file-icon">📎</span>
+              <span>
+                <strong>Choose file</strong> or drag here<br>
+                <small class="muted">Any file type. Large files may take a moment.</small>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div class="alert alert-info">
+          <div class="alert-title">ℹ️ What happens next?</div>
+          <ul style="margin: 0; padding-left: 1.25rem; font-size: 0.875rem;">
+            <li>File is hashed using SHA-256</li>
+            <li>Encrypted with AES-256-GCM</li>
+            <li>Uploaded to IPFS (distributed storage)</li>
+            <li>Hash + Case ID recorded on blockchain</li>
+            <li>All steps signed with your identity</li>
+          </ul>
+        </div>
+
+        <div class="btn-row" style="margin-top: 1.5rem;">
+          <button type="submit" class="btn btn-primary btn-lg">Submit Evidence</button>
+          <a href="{{ url_for('portal.dashboard') }}" class="btn btn-outline">Cancel</a>
+        </div>
+      </form>
     </div>
-    <button type="submit" class="btn">Submit to Registry</button>
-  </form>
+  </div>
+
+  <!-- Information Panel -->
+  <div>
+    <div class="card">
+      <div class="card-header">
+        <span>🔒</span> Security & Integrity
+      </div>
+      <div class="card-body">
+        <div class="flex flex-col gap-3">
+          <div class="flex items-start gap-3">
+            <span style="font-size: 1.5rem;">🔐</span>
+            <div>
+              <strong>End-to-End Encryption</strong>
+              <p class="muted" style="margin: 0; font-size: 0.875rem;">Files are encrypted before leaving your device</p>
+            </div>
+          </div>
+          
+          <div class="flex items-start gap-3">
+            <span style="font-size: 1.5rem;">⛓️</span>
+            <div>
+              <strong>Immutable Blockchain Record</strong>
+              <p class="muted" style="margin: 0; font-size: 0.875rem;">SHA-256 hash permanently recorded on Ethereum</p>
+            </div>
+          </div>
+          
+          <div class="flex items-start gap-3">
+            <span style="font-size: 1.5rem;">📍</span>
+            <div>
+              <strong>Distributed Storage</strong>
+              <p class="muted" style="margin: 0; font-size: 0.875rem;">IPFS ensures redundancy and availability</p>
+            </div>
+          </div>
+          
+          <div class="flex items-start gap-3">
+            <span style="font-size: 1.5rem;">✍️</span>
+            <div>
+              <strong>Cryptographic Signature</strong>
+              <p class="muted" style="margin: 0; font-size: 0.875rem;">Every action signed with your unique key</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span>📋</span> Requirements
+      </div>
+      <div class="card-body">
+        <ul style="margin: 0; padding-left: 1.25rem; color: var(--text-secondary);">
+          <li>Valid Case ID is required</li>
+          <li>File must not be empty</li>
+          <li>You must be a whitelisted investigator</li>
+          <li>Your account must have ETH for gas fees</li>
+        </ul>
+      </div>
+    </div>
+  </div>
 </div>
 
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const fileInput = document.getElementById('evidence_file');
+    const fileLabel = fileInput.nextElementSibling;
+    const originalContent = fileLabel.innerHTML;
+    
+    fileInput.addEventListener('change', function() {
+        if (this.files && this.files.length > 0) {
+            const fileName = this.files[0].name;
+            const fileSize = formatFileSize(this.files[0].size);
+            
+            fileLabel.innerHTML = `
+                <span class="form-file-icon" style="color: var(--success);">✓</span>
+                <span>
+                    <strong>${fileName}</strong><br>
+                    <small class="muted">${fileSize}</small>
+                </span>
+            `;
+            fileLabel.style.borderColor = 'var(--success-border)';
+            fileLabel.style.background = 'var(--success-bg)';
+        } else {
+            fileLabel.innerHTML = originalContent;
+            fileLabel.style.borderColor = '';
+            fileLabel.style.background = '';
+        }
+    });
+    
+    // Drag and drop
+    fileLabel.addEventListener('dragover', function(e) {
+        e.preventDefault();
+        this.style.borderColor = 'var(--navy-700)';
+        this.style.background = 'var(--navy-50)';
+    });
+    
+    fileLabel.addEventListener('dragleave', function(e) {
+        e.preventDefault();
+        if (fileInput.files.length === 0) {
+            this.style.borderColor = '';
+            this.style.background = '';
+        }
+    });
+    
+    fileLabel.addEventListener('drop', function(e) {
+        e.preventDefault();
+        if (e.dataTransfer.files.length > 0) {
+            fileInput.files = e.dataTransfer.files;
+            const event = new Event('change', { bubbles: true });
+            fileInput.dispatchEvent(event);
+        }
+    });
+});
+
+function formatFileSize(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+</script>
 {% endblock %}

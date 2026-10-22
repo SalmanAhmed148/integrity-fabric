@@ -1,0 +1,102 @@
+{
+  "timestamp": "2026-09-26T19:31:35.051091",
+  "system_info": {
+    "python_version": "3.12.3 (main, Jul 15 2026, 23:46:41) [GCC 13.3.0]",
+    "platform": "linux"
+  },
+  "benchmarks": {
+    "add_evidence": {
+      "name": "add_evidence",
+      "count": 10,
+      "min_ms": 3259.03,
+      "max_ms": 5061.17,
+      "mean_ms": 4820.38,
+      "median_ms": 4977.19,
+      "stdev_ms": 550.09,
+      "metadata": {
+        "tx_hash": "a73418709a61f883f9b76996cba8dbc2f382efeb82c07c92f81842def5608cbd",
+        "gas_used": 27250,
+        "block_number": 13658
+      }
+    },
+    "custody_transfer": {
+      "name": "custody_transfer",
+      "count": 10,
+      "min_ms": 4930.16,
+      "max_ms": 5080.1,
+      "mean_ms": 5000.61,
+      "median_ms": 4994.5,
+      "stdev_ms": 39.31,
+      "metadata": {
+        "tx_hash": "b801f1b0408b673ed2df9288be63101d12b56e228bf77db9ccd494af4c2513b8",
+        "gas_used": 26145
+      }
+    },
+    "analysis_report": {
+      "name": "analysis_report",
+      "count": 5,
+      "min_ms": 4926.71,
+      "max_ms": 5024.7,
+      "mean_ms": 4980.92,
+      "median_ms": 4983.06,
+      "stdev_ms": 36.16,
+      "metadata": {
+        "tx_hash": "cc0342906ba2f6491d65c4e8751faad1f4f759afd84d1365e9acb7ecb2288866",
+        "gas_used": 26498
+      }
+    },
+    "sha256_hashing": {
+      "name": "sha256_hashing",
+      "count": 3,
+      "min_ms": 4.13,
+      "max_ms": 458.23,
+      "mean_ms": 167.22,
+      "median_ms": 39.3,
+      "stdev_ms": 252.64,
+      "metadata": {
+        "file_size_mb": 100,
+        "hash": "1abca657a81c3726..."
+      }
+    },
+    "aes256_encryption": {
+      "name": "aes256_encryption",
+      "count": 6,
+      "min_ms": 2.54,
+      "max_ms": 660.92,
+      "mean_ms": 220.54,
+      "median_ms": 56.85,
+      "stdev_ms": 298.35,
+      "metadata": {
+        "operation": "decrypt",
+        "file_size_mb": 100
+      }
+    },
+    "ipfs_upload": {
+      "name": "ipfs_upload",
+      "count": 3,
+      "min_ms": 14.24,
+      "max_ms": 1259.67,
+      "mean_ms": 460.92,
+      "median_ms": 108.86,
+      "stdev_ms": 693.35,
+      "metadata": {
+        "file_size_mb": 100,
+        "cid": "QmdmBvJy1cx4euKHKS2kSYZ9wPUDdYwgevbKShGkg7UHwH"
+      }
+    },
+    "full_submission": {
+      "name": "full_submission",
+      "count": 5,
+      "min_ms": 1396.13,
+      "max_ms": 5002.09,
+      "mean_ms": 4261.48,
+      "median_ms": 4969.78,
+      "stdev_ms": 1601.84,
+      "metadata": {
+        "evidence_id": 3,
+        "tx_hash": "fd501537d3e908e3b725dc8b3a2d8198ae91766781096201d009be9a2f0c68dd",
+        "gas_used": 27840
+      }
+    }
+  }
+}

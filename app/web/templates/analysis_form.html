@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}Submit Analysis — Evidence #{{ evidence_id }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <span class="eyebrow">Forensic Analysis</span>
+    <h1>Submit Analysis Report</h1>
+    <span class="muted">Evidence #{{ evidence_id }}{% if evidence %} — Case: {{ evidence.case_id }}{% endif %}</span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">Analysis Details</div>
+  
+  <form method="POST" enctype="multipart/form-data">
+    <div class="form-group">
+      <label for="findings" style="font-weight:500; margin-bottom:0.5rem; display:block;">
+        Analysis Findings <span style="color:#dc2626;">*</span>
+      </label>
+      <textarea 
+        id="findings" 
+        name="findings" 
+        class="form-input" 
+        rows="6" 
+        required
+        placeholder="Enter your detailed forensic analysis findings...&#10;&#10;Include:&#10;- Hash verification results&#10;- Metadata analysis&#10;- Integrity assessment&#10;- Any anomalies detected"
+        style="font-family:inherit; line-height:1.5;"
+      ></textarea>
+      <p class="muted" style="font-size:0.8rem; margin-top:0.5rem;">
+        Provide a comprehensive summary of your forensic analysis. This will be permanently recorded on the blockchain.
+      </p>
+    </div>
+
+    <div class="form-group">
+      <label for="report_file" style="font-weight:500; margin-bottom:0.5rem; display:block;">
+        Full Report Document <span class="muted">(Optional)</span>
+      </label>
+      <input 
+        type="file" 
+        id="report_file" 
+        name="report_file" 
+        class="form-input"
+        accept=".pdf,.docx,.txt,.md,.json"
+        style="padding:0.5rem;"
+      >
+      <p class="muted" style="font-size:0.8rem; margin-top:0.5rem;">
+        Upload the complete analysis report (PDF, DOCX, TXT, MD, or JSON). The file will be encrypted and stored on IPFS.
+      </p>
+    </div>
+
+    <div class="form-group">
+      <label style="font-weight:500; margin-bottom:0.75rem; display:block;">
+        Route Evidence To <span style="color:#dc2626;">*</span>
+      </label>
+      
+      <div style="border:1px solid #e5e7eb; border-radius:6px; padding:1rem; margin-bottom:0.75rem;">
+        <label style="display:flex; align-items:start; cursor:pointer;">
+          <input type="radio" name="route_to" value="detective" required style="margin-top:0.25rem; margin-right:0.75rem;">
+          <span>
+            <strong style="display:block; margin-bottom:0.25rem;">Return to Detective</strong>
+            <span class="muted" style="font-size:0.85rem;">
+              Send the evidence back to the original investigating officer
+              {% if evidence %}({{ evidence.uploader[:16] }}...){% endif %} 
+              for case file integration.
+            </span>
+          </span>
+        </label>
+      </div>
+
+      <div style="border:1px solid #e5e7eb; border-radius:6px; padding:1rem;">
+        <label style="display:flex; align-items:start; cursor:pointer;">
+          <input type="radio" name="route_to" value="registrar" required style="margin-top:0.25rem; margin-right:0.75rem;">
+          <span>
+            <strong style="display:block; margin-bottom:0.25rem;">Forward to Registrar Office</strong>
+            <span class="muted" style="font-size:0.85rem;">
+              Submit directly to the Court Registrar for official docketing and trial preparation.
+            </span>
+          </span>
+        </label>
+      </div>
+    </div>
+
+    <div class="form-group" id="registrar_address_group" style="display:none;">
+      <label for="registrar_address" style="font-weight:500; margin-bottom:0.5rem; display:block;">
+        Registrar Office Address <span style="color:#dc2626;">*</span>
+      </label>
+      <input 
+        type="text" 
+        id="registrar_address" 
+        name="registrar_address" 
+        class="form-input" 
+        placeholder="0x..."
+      >
+      <p class="muted" style="font-size:0.8rem; margin-top:0.5rem;">
+        Enter the Ethereum address of the Court Registrar Office.
+      </p>
+    </div>
+
+    <div class="btn-row" style="margin-top:1.5rem;">
+      <a href="{{ url_for('portal.evidence_detail', evidence_id=evidence_id) }}" class="btn btn-outline">Cancel</a>
+      <button type="submit" class="btn">Submit Analysis & Route Evidence</button>
+    </div>
+  </form>
+</div>
+
+<div class="card" style="background:#f8fafc; border-color:#e2e8f0;">
+  <div class="card-title" style="color:#475569;">ℹ About This Action</div>
+  <ul class="muted" style="font-size:0.85rem; margin:0; padding-left:1.25rem;">
+    <li style="margin-bottom:0.5rem;">Your analysis findings will be permanently recorded on the blockchain</li>
+    <li style="margin-bottom:0.5rem;">The full report file will be encrypted and stored on IPFS</li>
+    <li style="margin-bottom:0.5rem;">After submission, custody will be transferred to your selected destination</li>
+    <li>This action cannot be undone</li>
+  </ul>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const registrarRadio = document.querySelector('input[name="route_to"][value="registrar"]');
+  const detectiveRadio = document.querySelector('input[name="route_to"][value="detective"]');
+  const registrarGroup = document.getElementById('registrar_address_group');
+  const registrarInput = document.getElementById('registrar_address');
+  
+  function toggleRegistrarAddress() {
+    if (registrarRadio && registrarRadio.checked) {
+      registrarGroup.style.display = 'block';
+      registrarInput.required = true;
+    } else {
+      registrarGroup.style.display = 'none';
+      registrarInput.required = false;
+      registrarInput.value = '';
+    }
+  }
+  
+  if (registrarRadio) registrarRadio.addEventListener('change', toggleRegistrarAddress);
+  if (detectiveRadio) detectiveRadio.addEventListener('change', toggleRegistrarAddress);
+  
+  // File upload display fix
+  const fileInput = document.getElementById('report_file');
+  if (fileInput) {
+    const fileLabel = fileInput.nextElementSibling;
+    const originalContent = fileLabel.innerHTML;
+    
+    fileInput.addEventListener('change', function() {
+      if (this.files && this.files.length > 0) {
+        const fileName = this.files[0].name;
+        const fileSize = formatFileSize(this.files[0].size);
+        
+        fileLabel.innerHTML = `
+          <span class="form-file-icon" style="color: var(--success);">✓</span>
+          <span>
+            <strong>${fileName}</strong><br>
+            <small class="muted">${fileSize}</small>
+          </span>
+        `;
+        fileLabel.style.borderColor = 'var(--success-border)';
+        fileLabel.style.background = 'var(--success-bg)';
+      } else {
+        fileLabel.innerHTML = originalContent;
+        fileLabel.style.borderColor = '';
+        fileLabel.style.background = '';
+      }
+    });
+    
+    // Drag and drop
+    fileLabel.addEventListener('dragover', function(e) {
+      e.preventDefault();
+      this.style.borderColor = 'var(--navy-700)';
+      this.style.background = 'var(--navy-50)';
+    });
+    
+    fileLabel.addEventListener('dragleave', function(e) {
+      e.preventDefault();
+      if (fileInput.files.length === 0) {
+        this.style.borderColor = '';
+        this.style.background = '';
+      }
+    });
+    
+    fileLabel.addEventListener('drop', function(e) {
+      e.preventDefault();
+      if (e.dataTransfer.files.length > 0) {
+        fileInput.files = e.dataTransfer.files;
+        const event = new Event('change', { bubbles: true });
+        fileInput.dispatchEvent(event);
+      }
+    });
+  }
+});
+
+function formatFileSize(bytes) {
+  if (bytes === 0) return '0 Bytes';
+  const k = 1024;
+  const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+</script>
+{% endblock %}

@@ -5,7 +5,7 @@ This module provides integration with Ethereum blockchain using web3.py.
 It handles connection, contract interaction, and transaction management.
 
 Author: Integrity Fabric Team
-Version: 1.2.1 (Geth v1.13 / Web3 v6/v7 compatible)
+Version: 1.3.0 (Added error mapping, custody verification, analysis report routing)
 """
 
 import json
@@ -92,6 +92,152 @@ def _find_keystore_file(keystore_dir: str, address: Optional[str] = None) -> Pat
                 return c
 
     return candidates[0]
+
+
+class BlockchainErrorMapper:
+    """
+    Maps raw blockchain revert reasons and error selectors to human-readable
+    messages suitable for display in the UI. This replaces the raw hex
+    selectors like '0x0b4cd9f' with clear explanations.
+    """
+    
+    # Custom error selectors mapped to human-readable descriptions
+    ERROR_MAP = {
+        '0x0b4cd9f': {
+            'title': 'Not Current Custodian',
+            'message': 'Only the active custodian can perform this action on the evidence.',
+            'suggestion': 'If you believe you should have custody, check for pending transfers or contact the current custodian.'
+        },
+        '0x2c4ec8d5': {
+            'title': 'Invalid Ethereum Address',
+            'message': 'The provided address is not a valid Ethereum address.',
+            'suggestion': 'Please check the address format (should start with 0x followed by 40 hex characters).'
+        },
+        '0x8f4eb5d': {
+            'title': 'Transfer Already Pending',
+            'message': 'A custody transfer is already in progress for this evidence.',
+            'suggestion': 'Wait for the current transfer to complete or cancel it before initiating a new one.'
+        },
+        '0x6c9c2b8a': {
+            'title': 'Evidence Not Active',
+            'message': 'This evidence is not in ACTIVE status.',
+            'suggestion': 'Legal status must be ACTIVE to perform custody operations.'
+        },
+        '0x5e88d9e1': {
+            'title': 'Unauthorized Role',
+            'message': 'Your current role does not have permission to perform this action.',
+            'suggestion': 'Contact your department admin if you believe this is an error.'
+        },
+        '0x3f8b7a2c': {
+            'title': 'Custody Verification Failed',
+            'message': 'Blockchain custody verification failed.',
+            'suggestion': 'The evidence may have been transferred to another party. Refresh the page to see current status.'
+        },
+        '0x7a68b7d5': {
+            'title': 'Analysis Report Failed',
+            'message': 'Failed to submit analysis report.',
+            'suggestion': 'Ensure you are a whitelisted forensic analyst and the evidence exists.'
+        },
+        '0x9c2d4e1f': {
+            'title': 'Invalid Evidence State',
+            'message': 'The evidence is in an invalid state for this operation.',
+            'suggestion': 'Check if there are pending transfers or if the evidence has been suppressed.'
+        },
+        '0x4b7a9c2d': {
+            'title': 'Department Mismatch',
+            'message': 'This action requires a specific department assignment.',
+            'suggestion': 'Only users from the required department can perform this action.'
+        },
+        '0xf0b4cd9f': {
+            'title': 'Wrong Department',
+            'message': 'You can only manage investigators in your own department.',
+            'suggestion': 'Department Admins can only suspend, reinstate, or remove investigators within their assigned department.'
+        },
+        '0x8f4eb5d0': {
+            'title': 'Transfer Already Pending',
+            'message': 'A custody transfer is already in progress for this evidence.',
+            'suggestion': 'Wait for the current transfer to complete or cancel it before initiating a new one.'
+        },
+        '0x6c9c2b8a': {
+            'title': 'Evidence Not Active',
+            'message': 'This evidence is not in ACTIVE status.',
+            'suggestion': 'Legal status must be ACTIVE to perform custody operations.'
+        },
+        '0xd80cde48': {
+            'title': 'Only Custodian Can Transfer',
+            'message': 'Only the current custodian can initiate a custody transfer.',
+            'suggestion': 'The suspended user cannot initiate transfers. Smart contract upgrade needed for emergencyTransferCustody function.'
+        },
+    }
+    
+    @classmethod
+    def map_error(cls, error: Exception) -> Dict[str, str]:
+        """
+        Convert a blockchain exception into a structured, user-friendly error.
+        Returns dict with 'title', 'message', 'suggestion' keys.
+        """
+        error_str = str(error)
+        
+        # First, try to match known error selectors
+        selector_match = re.search(r'0x([0-9a-fA-F]{8})', error_str)
+        if selector_match:
+            selector = '0x' + selector_match.group(1).lower()
+            if selector in cls.ERROR_MAP:
+                return cls.ERROR_MAP[selector]
+        
+        # Handle common web3/EVM errors
+        if 'insufficient funds' in error_str.lower():
+            return {
+                'title': 'Insufficient Funds',
+                'message': 'Your account does not have enough ETH to pay for gas fees.',
+                'suggestion': 'Request funding from your department admin or the Chief.'
+            }
+        
+        if 'nonce too low' in error_str.lower():
+            return {
+                'title': 'Transaction Sequence Error',
+                'message': 'Transaction nonce is out of sequence.',
+                'suggestion': 'Please refresh the page and try again.'
+            }
+        
+        if 'execution reverted' in error_str.lower():
+            # Try to extract revert reason
+            revert_match = re.search(r'execution reverted:?\s*(.+?)(?:\||$)', error_str, re.IGNORECASE)
+            if revert_match:
+                reason = revert_match.group(1).strip().strip("'\"()")
+                return {
+                    'title': 'Transaction Rejected',
+                    'message': f'The smart contract rejected this transaction: {reason}',
+                    'suggestion': 'Review the requirements and try again.'
+                }
+        
+        if 'user denied' in error_str.lower() or 'user rejected' in error_str.lower():
+            return {
+                'title': 'Transaction Cancelled',
+                'message': 'You cancelled the transaction.',
+                'suggestion': 'No changes were made. You can try again when ready.'
+            }
+        
+        # Default fallback
+        return {
+            'title': 'Operation Failed',
+            'message': 'An unexpected error occurred while processing your request.',
+            'suggestion': 'Please try again. If the problem persists, contact support with the error details.'
+        }
+    
+    @classmethod
+    def format_for_flash(cls, error: Exception) -> str:
+        """Format error as a flash message string."""
+        mapped = cls.map_error(error)
+        return f"{mapped['title']}: {mapped['message']} {mapped['suggestion']}"
+
+
+class CustodyError(Exception):
+    """Raised when custody verification fails."""
+    def __init__(self, message: str, code: str = "CUSTODY_ERROR"):
+        self.message = message
+        self.code = code
+        super().__init__(self.message)
 
 
 class BlockchainConnector:
@@ -334,12 +480,7 @@ class BlockchainConnector:
     def _get_error_selector_map(self) -> Dict[str, str]:
         """
         Build (and cache) a {4-byte selector: human-readable name} map from
-        this contract's ABI custom error definitions. Needed because the
-        contract was converted from require(cond, "string") reverts to
-        custom errors (error E_WrongDept(); etc.) to fit under the EIP-170
-        size limit - custom errors revert as just a 4-byte selector, with
-        no string message, so decoding one back to something readable
-        requires matching it against the ABI's error entries ourselves.
+        this contract's ABI custom error definitions.
         """
         if getattr(self, '_error_selector_cache', None) is not None:
             return self._error_selector_cache
@@ -383,6 +524,234 @@ class BlockchainConnector:
                     return readable
 
             return msg
+
+    # ============ Custody Verification Helpers ============
+
+    def verify_custody_access(self, evidence_id: int, user_address: str) -> Tuple[bool, str, Dict]:
+        """
+        Verify if a user can view evidence details.
+        Returns: (allowed, reason, context_dict)
+        
+        Access rules:
+        1. Active custodian: full access
+        2. Former custodian (in history): read-only access
+        3. Chief/Chief Justice: global metadata inspection (read-only)
+        4. Others: denied
+        """
+        try:
+            evidence = self.get_evidence(evidence_id)
+            history = self.get_custody_history(evidence_id)
+            
+            current_custodian = evidence['current_custodian'].lower()
+            user_address_lower = user_address.lower()
+            
+            context = {
+                'is_active_custodian': user_address_lower == current_custodian,
+                'is_former_custodian': False,
+                'is_privileged_viewer': False,
+                'is_pending_recipient': False,
+                'is_pending_sender': False,
+                'can_execute_actions': False,
+                'access_reason': '',
+            }
+            
+            # Check if active custodian
+            if context['is_active_custodian']:
+                context['can_execute_actions'] = True
+                context['access_reason'] = 'Active custodian'
+                return True, 'Active custodian', context
+            
+            # Check if pending transfer recipient
+            try:
+                pending = self.get_pending_transfer(evidence_id)
+                if pending and pending.get('to', '').lower() == user_address_lower:
+                    context['is_pending_recipient'] = True
+                    context['access_reason'] = 'Pending transfer recipient'
+                    return True, 'Pending transfer recipient', context
+                if pending and pending.get('from', '').lower() == user_address_lower:
+                    context['is_pending_sender'] = True
+                    context['access_reason'] = 'Pending transfer sender'
+                    return True, 'Pending transfer sender', context
+            except Exception:
+                pass
+            
+            # Check if former custodian
+            for h in history:
+                if (h.get('from', '').lower() == user_address_lower or 
+                    h.get('to', '').lower() == user_address_lower):
+                    context['is_former_custodian'] = True
+                    context['access_reason'] = 'Former custodian (read-only)'
+                    return True, 'Former custodian (read-only)', context
+            
+            # Check if Chief or Chief Justice (global metadata inspection)
+            try:
+                chief = self.get_chief().lower()
+                chief_justice = self.get_chief_justice().lower()
+                if user_address_lower in (chief, chief_justice):
+                    context['is_privileged_viewer'] = True
+                    context['access_reason'] = 'Global metadata inspection (read-only)'
+                    return True, 'Global metadata inspection', context
+            except Exception:
+                pass
+            
+            return False, 'No custody relationship or privileged access', context
+            
+        except Exception as e:
+            return False, f'Error verifying access: {str(e)}', {}
+
+    def verify_custody_action(self, evidence_id: int, user_address: str, action: str) -> Tuple[bool, str]:
+        """
+        Verify if user can perform a custody action.
+        Only the active custodian can execute custody actions.
+        """
+        try:
+            evidence = self.get_evidence(evidence_id)
+            if evidence['current_custodian'].lower() != user_address.lower():
+                return False, 'Only the active custodian can execute this action'
+            
+            # Additional checks for specific actions
+            if action == 'submit_analysis':
+                try:
+                    inv = self.get_investigator(user_address)
+                    if inv.get('department') != 'ForensicLab':
+                        return False, 'Only forensic analysts can submit analysis reports'
+                except Exception:
+                    return False, 'Could not verify analyst credentials'
+            
+            return True, 'Authorized'
+            
+        except Exception as e:
+            return False, f'Error verifying action: {str(e)}'
+
+    def get_last_detective_custodian(self, evidence_id: int, exclude_address: str) -> Optional[str]:
+        """
+        Find the last non-forensic custodian in the chain.
+        Used to route analysis reports back to the correct detective.
+        """
+        try:
+            history = self.get_custody_history(evidence_id)
+            for h in reversed(history):
+                if h['to'].lower() != exclude_address.lower():
+                    try:
+                        inv = self.get_investigator(h['to'])
+                        if inv.get('department') != 'ForensicLab':
+                            return h['to']
+                    except Exception:
+                        # If can't get investigator info, assume it's a detective
+                        return h['to']
+            # Fallback to uploader
+            evidence = self.get_evidence(evidence_id)
+            return evidence['uploader']
+        except Exception:
+            return None
+
+    def get_evidence_by_custodian(self, custodian_address: str) -> List[int]:
+        """
+        Get all evidence IDs where the given address is current custodian.
+        Used for custody reassignment on suspension.
+        """
+        try:
+            result = []
+            total = self.get_evidence_count()
+            for i in range(1, total + 1):
+                try:
+                    ev = self.get_evidence(i)
+                    if ev['current_custodian'].lower() == custodian_address.lower():
+                        result.append(i)
+                except Exception:
+                    continue
+            return result
+        except Exception:
+            return []
+
+    def emergency_transfer_custody(self, evidence_id: int, new_custodian: str, reason: str, gas_limit: int = 300000) -> TransactionReceipt:
+        """
+        Emergency custody transfer for suspended users.
+        Only callable by Chief or Department Admin.
+        Requires emergencyTransferCustody function in smart contract.
+        """
+        w3 = self._get_web3()
+        new_custodian = w3.to_checksum_address(new_custodian)
+        return self._build_and_send(
+            self._contract.functions.emergencyTransferCustody(evidence_id, new_custodian, reason),
+            gas_limit
+        )
+
+    def verify_ruling_authority(self, evidence_id: int, user_address: str) -> Tuple[bool, str]:
+        """
+        Verify if user can issue a final ruling.
+        Only Trial Judge with formal custody from Registrar can rule.
+        Chief Justice can dispute but NOT issue final rulings.
+        """
+        try:
+            evidence = self.get_evidence(evidence_id)
+            history = self.get_custody_history(evidence_id)
+            
+            # Check if user is Chief Justice - they can dispute but not rule
+            try:
+                chief_justice = self.get_chief_justice().lower()
+                if user_address.lower() == chief_justice:
+                    return False, 'Chief Justice may dispute flags but cannot issue final rulings'
+            except Exception:
+                pass
+            
+            # Check if user is a judge
+            is_judge = False
+            try:
+                is_judge = self.is_judge(user_address)
+            except Exception:
+                pass
+            
+            if not is_judge:
+                return False, 'Only the Trial Judge can issue final rulings'
+            
+            # Check if user is current custodian
+            if evidence['current_custodian'].lower() != user_address.lower():
+                return False, 'Trial Judge must be the current custodian to issue a ruling'
+            
+            # Verify custody came from Registrar Office
+            if history:
+                last_transfer = history[-1]
+                # Check if the transfer came from a registrar address
+                # This is a heuristic - in production, you'd check against known registrar addresses
+                from_role = last_transfer.get('from_role', '')
+                if 'registrar' not in from_role.lower():
+                    # Additional check: see if transfer reason indicates registrar
+                    reason = last_transfer.get('reason', '').lower()
+                    if 'registrar' not in reason and 'court' not in reason:
+                        return False, 'Trial Judge must receive formal custody from Registrar Office before ruling'
+            
+            return True, 'Authorized to issue final ruling'
+            
+        except Exception as e:
+            return False, f'Error verifying ruling authority: {str(e)}'
+
+    def get_custody_context(self, evidence_id: int, user_address: str) -> Dict[str, Any]:
+        """
+        Get full custody context for template rendering.
+        """
+        allowed, reason, context = self.verify_custody_access(evidence_id, user_address)
+        
+        # Add additional context
+        try:
+            evidence = self.get_evidence(evidence_id)
+            pending = self.get_pending_transfer(evidence_id)
+            
+            context.update({
+                'evidence': evidence,
+                'pending_transfer': pending,
+                'is_pending_recipient': bool(
+                    pending and pending.get('to', '').lower() == user_address.lower()
+                ),
+                'is_pending_sender': bool(
+                    pending and pending.get('from', '').lower() == user_address.lower()
+                ),
+                'is_uploader': evidence['uploader'].lower() == user_address.lower(),
+            })
+        except Exception:
+            pass
+        
+        return context
 
     # ============ Smart Contract Functions ============
 
@@ -679,9 +1048,6 @@ class BlockchainConnector:
         ]
 
     # ---- Forensic Lab analysis reports ----
-    # Purely additive - never touches custody, hash, CID, or legal status.
-    # Callable only by whitelisted investigators whose department is
-    # ForensicLab (enforced on-chain in submitAnalysisReport's require).
 
     def submit_analysis_report(
         self, evidence_id: int, report_cid: str, findings: str, gas_limit: int = 300000

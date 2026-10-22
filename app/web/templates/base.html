@@ -6,71 +6,113 @@
   <title>{% block title %}Integrity Fabric{% endblock %}</title>
   <meta name="color-scheme" content="light">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
   {% if current_user.is_authenticated %}
-  <div class="topbar">
+  <header class="topbar">
     <a class="brand" href="{{ url_for('portal.dashboard') }}">
-      <span class="seal seal-sm"><span class="seal-mark">IF</span></span>
+      <span class="seal"><span class="seal-mark">IF</span></span>
       <span class="brand-text">
         <span class="brand-name">Integrity Fabric</span>
         <span class="brand-tagline">Chain of Custody Registry</span>
       </span>
     </a>
-    <nav class="nav-links">
+    
+    <nav class="nav-links" aria-label="Main navigation">
       <a href="{{ url_for('portal.dashboard') }}" class="{{ 'active' if request.endpoint == 'portal.dashboard' }}">Dashboard</a>
+      
+      {# Hide Submit Evidence for admins AND judges - they don't submit evidence #}
+      {% if not (nav_caps.is_chief or nav_caps.admin_department or nav_caps.is_judge or nav_caps.is_chief_justice) %}
       <a href="{{ url_for('portal.submit_evidence') }}" class="{{ 'active' if request.endpoint == 'portal.submit_evidence' }}">Submit Evidence</a>
+      {% endif %}
+      
       <a href="{{ url_for('portal.evidence_list') }}" class="{{ 'active' if request.endpoint in ['portal.evidence_list', 'portal.evidence_detail'] }}">Evidence</a>
+      
+      {# Show Admin Panel only for Chief, Dept Admins, Guardians, and Chief Justice #}
       {% if nav_caps.is_chief or nav_caps.admin_department or nav_caps.is_guardian or nav_caps.is_chief_justice %}
       <a href="{{ url_for('admin.panel') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('admin.') }}">
         Admin Panel
-        {% if proposal_status and proposal_status.is_active %}<span class="chip chip-danger" style="margin-left:0.35rem; vertical-align:middle;">!</span>{% endif %}
+        {% if proposal_status and proposal_status.is_active %}
+        <span style="display:inline-block; width:8px; height:8px; background:#f59e0b; border-radius:50%; margin-left:4px;"></span>
+        {% endif %}
       </a>
       {% endif %}
-      <a href="{{ url_for('portal.public_verify') }}" target="_blank">Public Verification ↗</a>
+      
+      <a href="{{ url_for('portal.public_verify') }}" target="_blank" rel="noopener">Public Verification ↗</a>
+      
       <div class="user-chip">
-        <span>
-          <span class="name">{{ current_user.full_name }}</span><br>
-          <span class="role">{{ current_user.role_label }}</span>
-        </span>
+        <div>
+          <div class="name">{{ current_user.full_name }}</div>
+          <div class="role">{{ current_user.role_label }}</div>
+        </div>
         <form method="POST" action="{{ url_for('auth.logout') }}" style="display:inline">
           <button type="submit">Sign out</button>
         </form>
       </div>
     </nav>
-  </div>
-  <div style="background:#1b2138; text-align:right; padding:0.25rem 1.5rem;">
-    <a href="{{ url_for('auth.change_password') }}" style="color:#a7adbb; font-size:0.76rem; text-decoration:none;">Change password</a>
+  </header>
+  
+  <div style="background: var(--navy-800); text-align: right; padding: 0.375rem 1.5rem;">
+    <a href="{{ url_for('auth.change_password') }}" style="color: var(--navy-300); font-size: 0.75rem; text-decoration: none; transition: color 0.15s;" onmouseover="this.style.color='white'" onmouseout="this.style.color='var(--navy-300)'">Change password</a>
   </div>
 
   {% if proposal_status and proposal_status.is_active and request.endpoint != 'admin.panel' %}
-  <div style="background:#7c2a26; color:#fff; text-align:center; padding:0.65rem 1.5rem; font-size:0.85rem; font-weight:600;">
-    ⚠ ACTIVE GOVERNANCE MOTION: A Chief rotation has been proposed to
-    <span class="mono" style="font-weight:400;">{{ proposal_status.proposed_chief }}</span>
-    ({{ proposal_status.approvals }}/{{ proposal_status.threshold }} approvals).
-    <a href="{{ url_for('admin.panel') }}" style="color:#fff; text-decoration:underline; font-weight:700;">Review now →</a>
+  <div style="background: linear-gradient(135deg, var(--accent-700), var(--accent-600)); color: white; text-align: center; padding: 0.75rem 1.5rem; font-size: 0.8125rem; font-weight: 500;">
+    <strong>Active Governance Motion:</strong> Chief rotation proposed to 
+    <code style="background: rgba(255,255,255,0.2); padding: 0.125rem 0.375rem; border-radius: 0.25rem;">{{ proposal_status.proposed_chief[:10] }}...</code>
+    ({{ proposal_status.approvals }}/{{ proposal_status.threshold }} approvals)
+    <a href="{{ url_for('admin.panel') }}" style="color: white; text-decoration: underline; font-weight: 600; margin-left: 0.5rem;">Review →</a>
   </div>
   {% endif %}
   {% endif %}
 
-  <div class="container">
+  <main class="container" style="padding-top: 2rem; padding-bottom: 3rem;">
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
         {% for category, message in messages %}
-          {% if category != 'credentials' %}
-          <div class="flash flash-{{ category }}">{{ message }}</div>
+          {% if category == 'credentials' %}
+          {# Special styling for credentials - show prominently #}
+          <div class="flash flash-success" style="background: var(--success-bg); border: 2px solid var(--success-border); position: relative;">
+            <div style="flex: 1;">
+              <div style="font-weight: 800; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--success); margin-bottom: 0.5rem;">
+                🔐 New Credentials Generated
+              </div>
+              <div style="font-family: var(--font-mono); font-size: 0.9375rem; color: var(--text-primary); background: white; padding: 0.75rem; border-radius: var(--radius); border: 1px solid var(--border);">
+                {% set parts = message.split('::') %}
+                {% if parts|length >= 4 %}
+                  <div><strong>Username:</strong> {{ parts[1] }}</div>
+                  <div><strong>Temporary Password:</strong> <code style="font-size: 1.125rem; color: var(--accent-600); font-weight: 800;">{{ parts[2] }}</code></div>
+                  <div><strong>Address:</strong> <span style="font-size: 0.75rem;">{{ parts[3] }}</span></div>
+                {% else %}
+                  {{ message }}
+                {% endif %}
+              </div>
+              <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.5rem;">
+                ⚠️ Relay these credentials securely. The password must be changed on first login.
+              </div>
+            </div>
+            <button onclick="this.parentElement.remove()" style="background:none; border:none; color:inherit; cursor:pointer; font-size:1.25rem; line-height:1; padding:0; margin-left:0.5rem; align-self: flex-start;">&times;</button>
+          </div>
+          {% else %}
+          <div class="flash flash-{{ category }}">
+            <span style="flex:1;">{{ message }}</span>
+            <button onclick="this.parentElement.remove()" style="background:none; border:none; color:inherit; cursor:pointer; font-size:1.25rem; line-height:1; padding:0; margin-left:0.5rem;">&times;</button>
+          </div>
           {% endif %}
         {% endfor %}
       {% endif %}
     {% endwith %}
 
     {% block content %}{% endblock %}
-  </div>
+  </main>
+  
+  {% block scripts %}{% endblock %}
 
-  <footer class="site-footer">
-    Integrity Fabric &mdash; Mehran University of Engineering &amp; Technology, Jamshoro
+  <footer style="background: var(--navy-900); color: var(--navy-300); text-align: center; padding: 2rem; font-size: 0.8125rem;">
+    <p style="margin: 0;">&copy; 2026 Integrity Fabric &mdash; Mehran University of Engineering &amp; Technology, Jamshoro</p>
+    <p style="margin: 0.5rem 0 0 0; font-size: 0.75rem; color: var(--navy-400);">Secure Chain of Custody for Digital Forensics</p>
   </footer>
 </body>
 </html>
