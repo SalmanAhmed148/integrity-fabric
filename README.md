@@ -188,9 +188,7 @@ Because on-chain state writes store fixed-length strings (case IDs, 64-char SHA-
 
 ---
 
-## Project Authors & Supervision
-
-Developed in the **Department of Cyber Security (Telecommunication Engineering)**, **Mehran University of Engineering & Technology (MUET), Jamshoro** (2026):
+## Project Authors
 
 * **Salman Ahmed** 
 * **Sahal Shaikh** 
