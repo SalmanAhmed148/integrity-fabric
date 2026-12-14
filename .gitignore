@@ -145,3 +145,22 @@ retrieved/
 __pycache__/
 *.pyc
 venv/
+
+# Secrets & local runtime state
+.flask_secret
+.env
+portal_users.db
+personal-keystores/
+keystores/
+geth-data/
+ipfs-data/
+evidence/
+retrieved/
+logs/
+
+# AI scratch files, backups & scan logs
+.aider*
+*.bak
+*_scan.txt
+verification_log.txt
+test logs/

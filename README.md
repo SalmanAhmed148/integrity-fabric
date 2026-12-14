@@ -1,681 +1,201 @@
 # Integrity Fabric
 
-## Immutable Chain of Custody for Digital Forensics
+**A Decentralized System for Digital Forensic Chain of Custody**
 
-[![Version](https://img.shields.io/badge/version-2.0.0-blue.svg)](https://github.com/yourusername/integrity-fabric)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Solidity](https://img.shields.io/badge/solidity-0.8.19-blue.svg)](https://soliditylang.org/)
-[![Python](https://img.shields.io/badge/python-3.12-blue.svg)](https://python.org)
-[![Status](https://img.shields.io/badge/status-complete-brightgreen.svg)]()
+[![Solidity](https://img.shields.io/badge/Solidity-0.8.19-363636?logo=solidity)](https://soliditylang.org/)
+[![Ethereum Clique PoA](https://img.shields.io/badge/Consensus-Clique%20PoA%20(Chain%20ID%201337)-3C3C3D?logo=ethereum)](https://eips.ethereum.org/EIPS/eip-225)
+[![IPFS Kubo](https://img.shields.io/badge/Storage-Private%20IPFS%20Kubo%20v0.22.0-65C2CB?logo=ipfs)](https://ipfs.tech/)
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python)](https://www.python.org/)
+[![Standard](https://img.shields.io/badge/Compliance-ISO%2FIEC%2027037%20%7C%20FRE%20902(14)%20%7C%20CASE%2FUCO-0A66C2)](https://caseontology.org/)
 
-> **Final Year Project — Semesters 7 & 8 (Complete)**
-> Mehran University of Engineering & Technology
-> Supervisors: Engr. Saqib Hussain, Dr. Adnan Ashraf
+**Integrity Fabric** is a private, permissioned blockchain and decentralized off-chain storage framework designed to preserve an immutable, legally admissible chain of custody for digital forensic exhibits across law enforcement agencies, forensic laboratories, and the judiciary.
+
+Unlike conventional Digital Evidence Management Systems (DEMS) backed by mutable relational databases—or academic blockchain prototypes that rely on unilateral handovers, single-admin keys, and unencrypted public swarms—Integrity Fabric enforces reciprocal custody handshakes, client-side authenticated encryption, separation of judicial powers, and Byzantine-resilient institutional governance.
 
 ---
 
-## Project Overview
+## Table of Contents
 
-**Integrity Fabric** is a blockchain-based system that maintains an immutable chain of custody for digital forensic evidence. By combining Ethereum smart contracts, IPFS decentralized storage, and SHA-256 cryptographic hashing, the system provides a tamper-evident pipeline for tracking evidence from the crime scene to the courtroom.
+- [Core Architectural Innovations](#core-architectural-innovations)
+- [System Architecture](#system-architecture)
+- [Cryptographic Ingestion & Dual-Storage Pipeline](#cryptographic-ingestion--dual-storage-pipeline)
+- [Role-Based Governance & Judicial Workflow](#role-based-governance--judicial-workflow)
+- [Public Verification & Courtroom Reporting](#public-verification--courtroom-reporting)
+- [Empirical Performance Benchmarks](#empirical-performance-benchmarks)
+- [Network Topology & Node Specifications](#network-topology--node-specifications)
+- [REST & Web3 RPC Interface Overview](#rest--web3-rpc-interface-overview)
+- [Standards & Regulatory Alignment](#standards--regulatory-alignment)
+- [Project Authors & Supervision](#project-authors--supervision)
 
-If anyone modifies an evidence file — even by a single character — the hash changes and the system immediately detects and rejects it.
+---
 
-### Key Features (Semester 7 + 8)
+## Core Architectural Innovations
 
-**Core Evidence Management:**
-- **Immutable Evidence Registry** — All evidence permanently recorded on blockchain
-- **Cryptographic Integrity** — SHA-256 hashing creates a unique fingerprint for every file
-- **Decentralized Storage** — IPFS stores files with content-addressed retrieval
-- **Chain of Custody** — Complete audit trail of every evidence transfer
-- **Tampering Detection** — Detects even steganographic modifications invisible to human eye
-
-**Semester 8 Advanced Features:**
-- **Web Portal** — Full Flask-based graphical interface
-- **Role-Based Access Control** — Chief, Chief Justice, Registrar, Department Admins, Detectives, Analysts
-- **Two-Step Custody Transfer** — Initiate → Accept/Reject handshake
-- **Forensic Analysis Reports** — Analysts submit findings without taking custody
-- **Judicial Workflow** — Registrar dockets evidence and records court rulings
-- **Emergency Custody Transfer** — Automatic reassignment on user suspension
-- **Chief Succession** — Guardian quorum and voluntary resignation with auto-funding
-- **Dispute Mechanism** — Chief and Chief Justice can flag procedural/legal issues
-- **Metadata Export** — JSON-LD and PDF reports for court submission
-- **Password Reset** — Admin-approved temporary credentials
-- **ETH Balance Display** — Real-time account funding status
+1. **Decoupled Dual-Storage Architecture:** Separates on-chain state commitments from multi-gigabyte binary payloads. Large forensic disk images and CCTV streams are processed via an unbuffered 4,096-byte streaming SHA-256 engine ($\mathcal{O}(1)$ RAM footprint of 24–64 MB), encrypted locally with **AES-256-GCM** (`IV || Ciphertext || 16-byte Tag`), and pinned to a private **IPFS Kubo v0.22.0** swarm isolated via a 64-character pre-shared `swarm.key`.
+2. **Atomic, Gas-Invariant Smart Contract (`ForensicRegistry.sol`):** Compiled with Solidity `0.8.19` (200 optimizer runs) to **23,158 bytes**—safely below the EIP-170 limit of 24,576 bytes—encapsulating evidence registration, two-step handshakes, laboratory analysis logging, judicial state transitions, and guardian succession in a single contract.
+3. **Reciprocal Two-Step Custody Handshake:** Eliminates unilateral evidence dumping and contested handovers. Calling `initiateCustodyTransfer()` places an exhibit into `TransferPending`; legal custody only transfers when the nominated recipient explicitly signs `acceptCustodyTransfer()` on-chain (or rejects/cancels cleanly).
+4. **Separation of Judicial Rulings & Custody:** Trial judges hold no interactive software accounts. The **Court Registrar** records physical intake (`SubmittedToCourt`) and offline bench verdicts (`LegallySuppressed`, `CaseClosed`) only after holding active on-chain custody, while the **Chief Justice** exercises non-custodial oversight via legal dispute flags.
+5. **Byzantine-Resilient 2-of-3 Guardian Quorum:** Replaces single-owner (`Ownable`) administrative risk with a tripartite guardian quorum (**Police Department Admin**, **Forensic Lab Admin**, and **Chief Justice**) capable of deposing a compromised or unresponsive Chief Investigator without their cooperation. Voluntary Chief resignations permanently append the retiring address to `data/blacklisted_addresses.json`.
+6. **Court-Ready Interoperability & Public Auditability:** Exports **W3C CASE / UCO JSON-LD** semantic graphs, renders certified **WeasyPrint PDF dossiers** with physical attestation lines, and exposes an unauthenticated `/verify` gateway for dual-scan integrity checks by defense counsel and independent auditors.
 
 ---
 
 ## System Architecture
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                           INTEGRITY FABRIC v2.0                             │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                             │
-│  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐                   │
-│  │   Evidence   │───▶   SHA-256    │───▶   AES-256    │                   │
-│  │    File      │    │    Hash      │    │  Encryption  │                   │
-│  └──────────────┘    └──────────────┘    └──────┬───────┘                   │
-│                                                  │                          │
-│                                                  ▼                          │
-│  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐                   │
-│  │    IPFS      │◀──│   Upload     │    │  Encrypted   │                   │
-│  │   Storage    │    │   to IPFS    │    │    File      │                   │
-│  └──────┬───────┘    └──────────────┘    └──────────────┘                   │
-│         │                                                                   │
-│         ▼                                                                   │
-│  ┌─────────────────────────────────────────────────────────────────────┐    │
-│  │              FORENSIC REGISTRY SMART CONTRACT                       │    │
-│  │  ┌───────────────────────────────────────────────────────────────┐  │    │
-│  │  │ Evidence ID │ Case ID │ Hash │ CID │ Custodian │ Legal Status │  │    │
-│  │  └───────────────────────────────────────────────────────────────┘  │    │
-│  │  ┌───────────────────────────────────────────────────────────────┐  │    │
-│  │  │              Custody Transfer History                         │  │    │
-│  │  └───────────────────────────────────────────────────────────────┘  │    │
-│  │  ┌───────────────────────────────────────────────────────────────┐  │    │
-│  │  │         Forensic Analysis Reports                             │  │    │
-│  │  └───────────────────────────────────────────────────────────────┘  │    │
-│  │  ┌───────────────────────────────────────────────────────────────┐  │    │
-│  │  │         Flags & Disputes                                      │  │    │
-│  │  └───────────────────────────────────────────────────────────────┘  │    │
-│  └─────────────────────────────────────────────────────────────────────┘    │
-│                              │                                              │
-│                              ▼                                              │
-│  ┌─────────────────────────────────────────────────────────────────────┐    │
-│  │              ETHEREUM BLOCKCHAIN (Geth Clique PoA)                  │    │
-│  │              3 Nodes: Police │ Forensic │ Court                     │    │
-│  └─────────────────────────────────────────────────────────────────────┘    │
-│                                                                             │
-│  ┌─────────────────────────────────────────────────────────────────────┐    │
-│  │              FLASK WEB PORTAL                                       │    │
-│  │  Dashboard │ Evidence │ Admin Panel │ Public Verification           │    │
-│  └─────────────────────────────────────────────────────────────────────┘    │
-│                                                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+Integrity Fabric is organized into three decoupled tiers spanning three independent institutional containers (**Police Department**, **Forensic Laboratory**, and **Judiciary**) over an isolated Docker bridge subnet (`172.20.0.0/16`).
+
+![Three-Tier Architecture of Integrity Fabric](assets/architecture-three-tier.png)
+
+* **Tier 1 — Application & Identity Layer:** Multi-role Flask web portal (Port `5050`) enforcing need-to-know registry scoping and V3 JSON Ethereum keystore signing (`personal-keystores/`).
+* **Tier 2 — Integrity Bridge & Workflow Orchestrator (Python 3.12):** Coordinates chunked SHA-256 hashing (`hasher.py`), client-side AES-256-GCM encryption (`crypto_utils.py`), Web3 transaction signing (`web3.py`), and legal reporting (`metadata_export.py` & WeasyPrint).
+* **Tier 3A — Decentralized Off-Chain Storage:** Private 3-node **IPFS Kubo v0.22.0** swarm isolated with a shared PSK (`swarm.key`) and recursive pinning (`pin=True`).
+* **Tier 3B — Private Consensus Ledger:** 3-node **Go-Ethereum (Geth v1.13.0)** network running **Clique Proof-of-Authority (EIP-225)** on private Chain ID `1337` with a deterministic 5-second block epoch and zero transaction fees.
 
 ---
 
-## Technology Stack
+## Cryptographic Ingestion & Dual-Storage Pipeline
 
-| Component | Technology | Version |
-|---|---|---|
-| Blockchain Client | Geth (Go-Ethereum) | v1.13.0 |
-| Consensus | Clique PoA (Proof of Authority) | - |
-| Smart Contract | Solidity | 0.8.19 |
-| File Storage | IPFS (Kubo) | 0.22.0 |
-| Backend | Python | 3.12 |
-| Blockchain Library | web3.py | ≥7.0.0 |
-| IPFS Library | requests (direct HTTP API) | ≥2.31.0 |
-| Encryption | cryptography (AES-256-GCM) | 41.0.7 |
-| Web Framework | Flask | latest |
-| PDF Generation | WeasyPrint | latest |
-| Solidity Compiler | py-solc-x | 2.0.5 |
-| Container | Docker + Docker Compose | latest |
+Raw forensic artifacts never leave the investigator's workstation in plaintext and never touch smart contract storage directly.
+
+![End-to-End Cryptographic Evidence Ingestion and Dual-Storage Lifecycle](assets/ingestion-pipeline.png)
+
+1. **Streamed Plaintext Digest (`hasher.py`):** Reads binary bitstreams (`rb`) in 4,096-byte chunks to compute the baseline courtroom digest ($h_{\text{plain}}$) without exhausting system memory on multi-gigabyte disk captures.
+2. **Authenticated Encryption at Rest (`crypto_utils.py`):** Generates a 12-byte cryptographically random IV (`os.urandom`) and seals the payload using AES-256-GCM, producing `IV || Ciphertext || Tag` (16-byte authentication tag).
+3. **Private Swarm Pinning (`storage.py`):** Uploads the ciphertext to the local Kubo daemon (`/api/v0/add`), constructing a UnixFS DAG and returning a Base58 root Content Identifier (`CID`).
+4. **On-Chain Commitment (`addEvidence`):** Anchors `(caseId, fileHash, ipfsCID)` into `ForensicRegistry.sol` via a `secp256k1`-signed transaction.
+
+### Evidence Submission Portal
+
+![Evidence Ingestion Interface](assets/ui-submit-evidence.png)
 
 ---
 
-## Role-Based Access Control
+## Role-Based Governance & Judicial Workflow
 
-| Role | Submit Evidence | Take Custody | Issue Rulings | Dispute Flags | Admin Panel | Analysis Reports |
-|------|-----------------|--------------|---------------|---------------|-------------|------------------|
-| **Chief** | ❌ | Optional | ❌ | ✅ Operational | ✅ Full | ❌ |
-| **Chief Justice** | ❌ | ❌ Never | ❌ | ✅ Legal | ✅ Guardian | ❌ |
-| **Registrar** | ❌ | ✅ Yes | ✅ Yes | ❌ | ❌ | ❌ |
-| **Police Admin** | ❌ | ❌ | ❌ | ❌ | ✅ Department | ❌ |
-| **Forensic Admin** | ❌ | ❌ | ❌ | ❌ | ✅ Department | ❌ |
-| **Detective** | ✅ Yes | ✅ Yes | ❌ | ❌ | ❌ | ❌ |
-| **Analyst** | ❌ | ✅ Yes | ❌ | ❌ | ❌ | ✅ Yes |
+Permissions are enforced directly on-chain via custom Solidity modifiers (`onlyChief`, `onlyCustodian`, `onlyWhitelisted`, `onlyGuardian`, `onlyCourtRegistrar`, `onlyChiefJustice`) alongside backend session scoping.
 
-### Role Descriptions
+| Institutional Role | Submit Evidence | Hold Custody | Record Rulings | Dispute Flags | Succession Vote |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Detective** | Yes | Yes | No | No | No |
+| **Forensic Analyst** | No | Yes | No | No | No |
+| **Court Registrar** | No | Yes | Yes | No | No |
+| **Chief Investigator** | No | Optional | No | Operational | Resign Only |
+| **Chief Justice** | No | **Never** | No | Legal | Yes (Guardian) |
+| **Department Admin** | No | No | No | No | Yes (Guardian) |
 
-**Chief**
-- System administrator with full control
-- Can whitelist investigators, judges, and admins
-- Can appoint Chief Justice and Department Admins
-- Can dispute flags on procedural grounds
-- Can resign and transfer authority to successor
-- Auto-funded with 100 ETH on succession
+### Two-Step Custody Handshake
 
-**Chief Justice**
-- Highest judicial authority (supervisory only)
-- Can dispute flags on legal/constitutional grounds
-- Member of Guardian quorum for Chief rotation
-- **Cannot** take evidence custody or issue rulings
+When a custodian initiates a transfer (`initiateCustodyTransfer`), the exhibit enters `TransferPending` while legal responsibility remains with the sender until the designated receiver inspects physical seals and signs `acceptCustodyTransfer()`.
 
-**Court Registrar**
-- Manages evidence during court proceedings
-- Dockets evidence (SubmittedToCourt status)
-- Records court rulings based on judge's offline decisions
-- Must have custody to perform actions
+![Two-Step Custody Handshake Panel](assets/ui-custody-handshake.png)
 
-**Department Admin (Police/Forensic)**
-- Manages investigators within their department
-- Can whitelist, suspend, reinstate investigators
-- Can request password resets for their department
-- Member of Guardian quorum
+### Byzantine 2-of-3 Guardian Quorum
 
-**Detective**
-- Collects and submits evidence
-- Transfers custody to other detectives or analysts
-- Cannot access admin functions
+Any two of the three institutional Guardians (**Police Admin**, **Forensic Lab Admin**, **Chief Justice**) can propose and ratify an emergency Chief Investigator rotation (`proposeChiefRotation` / `approveChiefRotation`), immediately revoking `isWhitelisted` privileges from a compromised key.
 
-**Forensic Analyst**
-- Receives evidence for analysis
-- Submits analysis reports with findings
-- Returns evidence to sending detective or forwards to registrar
+![Guardian Quorum Governance Interface](assets/ui-guardian-quorum.png)
 
 ---
 
-## Prerequisites
+## Public Verification & Courtroom Reporting
 
-### Linux (Ubuntu / Pop!_OS)
+### Unauthenticated Dual-Scan Verification (`/verify`)
 
-```bash
-sudo apt update
-sudo apt install docker.io docker-compose python3.12 python3.12-venv git -y
-sudo usermod -aG docker $USER   # Re-login required
-```
+Defense attorneys, journalists, and trial observers can verify any exhibit without credentials by querying its numeric `Evidence ID` and optionally uploading a candidate file for local 4,096-byte SHA-256 comparison against the immutable ledger anchor.
 
-### Windows
+| Authentic Bitstream Match | Tampered Artifact Detection (Single-Byte Flip) |
+| :---: | :---: |
+| ![Authentic Evidence Verification Match](assets/ui-public-verify-tamper-green.png) | ![Tampered Artifact Detection Alert](assets/ui-public-verify-tamper-red.png) |
 
-- [Docker Desktop for Windows](https://www.docker.com/products/docker-desktop/)
-- [Python 3.12](https://www.python.org/downloads/)
-- [Git for Windows](https://git-scm.com/download/win)
+Across controlled tamper-detection test cases—including single-byte stream flips, stripped PDF EXIF metadata, appended EOF null bytes on `E01` disk images, and modified encrypted IPFS blocks—the gateway achieved **0% false positives and 0% false negatives**.
 
----
+### Court-Ready Chain-of-Custody Dossier & CASE JSON-LD
 
-## Setup (First Time)
+To bridge blockchain provenance with courtroom procedures, Integrity Fabric compiles print-ready PDF dossiers (avg. `1.42 s` generation time) containing itemized exhibits, reverse-chronological custody and judicial ruling timelines, and physical attestation signature blocks—alongside machine-readable **W3C CASE / UCO JSON-LD** exports (`< 250 ms`).
 
-### Step 1 — Clone Repository
-
-```bash
-git clone https://github.com/yourusername/integrity-fabric.git
-cd integrity-fabric
-```
-
-### Step 2 — Python Virtual Environment
-
-```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install setuptools
-pip install -r requirements.txt
-```
-
-### Step 3 — Start Network
-
-```bash
-./setup_network.sh
-docker-compose up -d
-```
-
-### Step 4 — Deploy Smart Contract
-
-```bash
-python deploy.py
-```
-
-### Step 5 — Create Chief Portal User
-
-```bash
-python create_portal_user.py \
-  --username chief \
-  --full-name "Chief Investigator" \
-  --address $(grep CHIEF_ADDRESS .env | cut -d= -f2) \
-  --keystore-dir ./geth-data/police/keystore \
-  --passphrase-file ./keystores/passphrase.txt \
-  --role "Chief"
-```
-
-### Step 6 — Start Web Portal
-
-```bash
-python run_portal.py
-```
-
-Access at: `http://127.0.0.1:5050`
+![Official Chain-of-Custody Dossier](assets/ui-case-dossier.png)
 
 ---
 
-## Daily Startup
+## Empirical Performance Benchmarks
 
-```bash
-cd integrity-fabric
-docker-compose up -d
-source venv/bin/activate
-python run_portal.py
-```
+Evaluated on an isolated physical testbed (8-core Intel Core i5, 15.49 GB RAM, Pop!_OS Linux kernel `6.9.3`, Docker Compose `v2.27`) across payloads scaling from `100 KB` up to `4,000 MB` (4 GB):
 
----
+![Integrity Fabric Performance Benchmarks](assets/benchmark.png)
 
-## CLI Commands
+### Multi-Gigabyte Cryptographic & Storage Throughput
 
-### System Status
-```bash
-python cli.py status
-```
+| Operation | Payload Size | Duration | Throughput | Peak RAM | Verification |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **SHA-256 Streamed Hashing** | 1,000 MB | 3.42 s | **292.29 MB/s** | 48.04 MB | Verified |
+| **SHA-256 Streamed Hashing** | 2,000 MB | 7.78 s | **256.96 MB/s** | 24.64 MB | Verified |
+| **SHA-256 Streamed Hashing** | 4,000 MB | 18.09 s | **221.14 MB/s** | 63.62 MB | Verified |
+| **AES-256-GCM Encryption** | 1,000 MB | 4.52 s | **221.07 MB/s** | 52.18 MB | Tag Generated |
+| **AES-256-GCM Decryption** | 1,000 MB | 5.20 s | **192.38 MB/s** | 54.30 MB | Auth Pass |
+| **Private IPFS Upload (Pinned)** | 4,000 MB | 83.25 s | **48.05 MB/s** | 49.80 MB | Pinned |
+| **Private IPFS Download** | 4,000 MB | 43.54 s | **91.86 MB/s** | 46.10 MB | Bitwise Match |
 
-### Submit Evidence
-```bash
-python cli.py submit --file evidence/photo.jpg --case CASE-001
-```
+### Smart Contract Execution Latency & Gas Invariance
 
-### Verify Evidence
-```bash
-python cli.py verify --id 1 --file evidence/photo.jpg
-```
+Because on-chain state writes store fixed-length strings (case IDs, 64-char SHA-256 hex digests, Base58 CIDs), execution gas remains deterministic and invariant across runs, while confirmation latency couples tightly to the **5-second Clique PoA block epoch**:
 
-### Get Evidence Details
-```bash
-python cli.py get --id 1
-```
-
-### List Case Evidence
-```bash
-python cli.py list --case CASE-001
-```
-
-### Submit Analysis Report
-```bash
-python cli.py submit-analysis-report \
-  --id 1 \
-  --report-cid QmReportCID... \
-  --findings "Hash verified. No tampering detected."
-```
+| Contract Method | Runs ($n$) | Mean Latency | Std Dev | Gas Consumed | Variance |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `addEvidence()` | 10 | 4,820.38 ms | 550.09 ms | **27,250 gas** | $\pm 0\%$ |
+| `custodyTransfer()` | 10 | 5,000.61 ms | 39.31 ms | **26,145 gas** | $\pm 0\%$ |
+| `submitAnalysisReport()` | 5 | 4,980.92 ms | 36.16 ms | **26,498 gas** | $\pm 0\%$ |
+| `full_submission` (E2E) | 5 | 4,261.48 ms | 1,601.84 ms | **27,840 gas** | $\pm 1.2\%$ |
 
 ---
 
-## Web Portal Usage
+## Network Topology & Node Specifications
 
-### Login
-Navigate to `http://127.0.0.1:5050/login`
-
-### Dashboard
-- View network status
-- Check ETH balance
-- Quick actions
-
-### Submit Evidence (Detectives only)
-1. Navigate to "Submit Evidence"
-2. Enter Case ID
-3. Upload file
-4. Submit
-
-### Transfer Custody
-1. Open evidence detail page
-2. Enter recipient address
-3. Provide reason
-4. Initiate transfer
-5. Recipient accepts/rejects
-
-### Forensic Analysis (Analysts only)
-1. Receive custody transfer
-2. Open evidence detail
-3. Click "Submit Analysis Report"
-4. Enter findings
-5. Route back to detective or forward to registrar
-
-### Court Proceedings (Registrar only)
-1. Receive evidence from detective
-2. Click "Confirm & Docket Exhibit"
-3. Enter docketing notes
-4. Evidence status → SubmittedToCourt
-5. Record ruling based on judge's decision
-
-### Admin Panel (Chief/Admins)
-- Whitelist new investigators
-- Suspend/reinstate users
-- Manage password resets
-- Guardian governance (Chief rotation)
-- Fund accounts
+| Institution | Container Name | Docker Subnet IP | Geth JSON-RPC Port | Geth P2P Port | IPFS Kubo API Port | Role |
+| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| **Police Department** | `police-node` | `172.20.0.10` | `8545` | `30303` | `5001` | Clique Sealer & IPFS Peer |
+| **Forensic Laboratory** | `forensic-node` | `172.20.0.20` | `8546` | `30304` | `5002` | Clique Sealer & IPFS Peer |
+| **Judiciary (Court)** | `court-node` | `172.20.0.30` | `8547` | `30305` | `5003` | Clique Sealer & IPFS Peer |
 
 ---
 
-## Smart Contract — ForensicRegistry.sol
+## REST & Web3 RPC Interface Overview
 
-### Data Structures
-
-**Evidence**
-```solidity
-struct Evidence {
-    uint256 id;
-    string caseId;
-    string fileHash;
-    string ipfsCID;
-    address uploader;
-    uint256 timestamp;
-    string status;
-    address currentCustodian;
-}
-```
-
-**Investigator**
-```solidity
-struct Investigator {
-    address account;
-    string name;
-    string role;
-    string badgeId;
-    bool isWhitelisted;
-    uint256 registeredAt;
-    Department department;
-}
-```
-
-**CustodyTransfer**
-```solidity
-struct CustodyTransfer {
-    uint256 evidenceId;
-    address from;
-    address to;
-    uint256 timestamp;
-    string reason;
-}
-```
-
-**AnalysisReport**
-```solidity
-struct AnalysisReport {
-    address analyst;
-    string reportCID;
-    string findings;
-    uint256 timestamp;
-}
-```
-
-### Access Control Modifiers
-
-| Modifier | Description |
-|----------|-------------|
-| `onlyChief` | Only the Chief account |
-| `onlyJudgeOrChief` | Judges or Chief |
-| `onlyGuardian` | Guardian quorum members |
-| `onlyWhitelisted` | Any whitelisted investigator |
-| `onlyCustodian` | Current evidence custodian |
-| `evidenceExists` | Valid evidence ID |
-
-### Key Functions
-
-| Function | Access | Description |
-|----------|--------|-------------|
-| `addEvidence()` | Whitelisted | Register evidence on chain |
-| `initiateCustodyTransfer()` | Custodian | Start custody transfer |
-| `acceptCustodyTransfer()` | Recipient | Accept custody |
-| `rejectCustodyTransfer()` | Recipient | Reject custody |
-| `cancelCustodyTransfer()` | Initiator | Cancel pending transfer |
-| `emergencyTransferCustody()` | Chief/Admin | Transfer from suspended user |
-| `submitAnalysisReport()` | ForensicLab | Submit analysis findings |
-| `updateLegalStatus()` | Judge/Registrar | Change legal status |
-| `flagEvidence()` | Various | Flag/dispute evidence |
-| `whitelistInvestigator()` | Chief | Add new investigator |
-| `suspendInvestigator()` | Chief/Admin | Suspend user |
-| `reinstateInvestigator()` | Chief/Admin | Reinstate user |
-| `transferChief()` | Chief | Transfer Chief role |
-| `proposeChiefRotation()` | Guardian | Propose new Chief |
-| `approveChiefRotation()` | Guardian | Approve rotation |
+| Endpoint | Method | Authorized Role | Description |
+| :--- | :---: | :--- | :--- |
+| `/evidence/submit` | `POST` | Detective | Streams SHA-256, encrypts via AES-256-GCM, pins to IPFS, and commits on-chain. |
+| `/evidence/<id>/transfer` | `POST` | Current Custodian | Initiates two-step handshake (`TransferPending`). |
+| `/evidence/<id>/accept` | `POST` | Designated Recipient | Signs acceptance on-chain and updates `currentCustodian`. |
+| `/evidence/<id>/reject` | `POST` | Designated Recipient | Rejects handover and reverts exhibit status to `Active`. |
+| `/evidence/<id>/cancel` | `POST` | Initiating Custodian | Cancels pending transfer prior to recipient signature. |
+| `/evidence/<id>/analyze` | `POST` | Forensic Analyst | Commits laboratory findings and encrypted PDF report CID on-chain. |
+| `/court/<id>/docket` | `POST` | Court Registrar | Dockets physical intake (`SubmittedToCourt`). |
+| `/court/<id>/ruling` | `POST` | Court Registrar | Records offline rulings (`LegallySuppressed`, `CaseClosed`). |
+| `/supervisory/<id>/flag` | `POST` | Chief Justice / Admin | Appends non-custodial `Legal` or `Operational` dispute flags. |
+| `/governance/propose` | `POST` | Authorized Guardian | Proposes emergency Chief Investigator rotation. |
+| `/governance/approve` | `POST` | Authorized Guardian | Casts second vote to execute 2-of-3 quorum succession. |
+| `/evidence/<id>/export/jsonld` | `GET` | Case Stakeholders | Exports W3C CASE / UCO compliant JSON-LD provenance graph. |
+| `/verify` | `POST` | **Public (Unauth)** | Performs dual-scan bitstream verification against on-chain SHA-256 digest. |
 
 ---
 
-## Network Architecture
+## Standards & Regulatory Alignment
 
-### Docker Services
-
-| Service | Container | Ports |
-|---------|-----------|-------|
-| Police Node | police-node | 8545 (RPC), 5001 (IPFS) |
-| Forensic Node | forensic-node | 8546 (RPC), 5002 (IPFS) |
-| Court Node | court-node | 8547 (RPC), 5003 (IPFS) |
-
-### Blockchain Configuration
-
-- **Client**: Geth v1.13.0
-- **Consensus**: Clique PoA
-- **Chain ID**: 1337
-- **Block Time**: 5 seconds
-- **Validators**: 3 (Police, Forensic, Court)
+* **ISO/IEC 27037:2012:** Guarantees repeatable bitstream acquisition, environmental provenance logging, and an unbroken judicial audit trail.
+* **U.S. Federal Rules of Evidence (FRE 901 & 902(14)):** Provides self-authenticating cryptographic digests, `secp256k1` handler signatures, and certified examiner dossiers.
+* **NIST SP 800-86:** Enforces strict separation across *Collection*, *Examination*, *Analysis*, and *Reporting* lifecycle stages.
+* **W3C CASE / Unified Cyber Ontology (UCO):** Serializes observables, investigative actions, and blockchain provenance anchors in vendor-neutral JSON-LD.
+* **UN Sustainable Development Goal 16 (Targets 16.3, 16.6, 16.10):** Promotes equal access to justice for defense counsel, non-repudiable institutional accountability, and public auditability.
 
 ---
 
-## Metadata Export
+## Project Authors & Supervision
 
-### JSON-LD (Machine-Readable)
+Developed in the **Department of Cyber Security (Telecommunication Engineering)**, **Mehran University of Engineering & Technology (MUET), Jamshoro** (2026):
 
-**Evidence Level:**
-```bash
-GET /evidence/<id>/export/jsonld
-```
+* **Salman Ahmed** (`22BSCYS005`) — Group Leader
+* **Sahal Shaikh** (`22BSCYS009`)
+* **Aryan Khatri** (`22BSCYS012`)
 
-**Case Level:**
-```bash
-GET /case/<case_id>/export/jsonld
-```
-
-### PDF (Court Document)
-
-```bash
-GET /evidence/<id>/export/pdf
-```
-
-Includes:
-- Digital signature
-- Chain of custody
-- Forensic analysis
-- Physical attestation section
-
----
-
-## Benchmarking
-
-Run performance benchmarks:
-
-```bash
-python benchmark_suite.py --all --iterations 10
-```
-
-Generates:
-- `benchmark_results.json` — Raw data
-- `benchmark_results.png` — Visualizations
-
-### Sample Results
-
-| Operation | Mean Time | Gas Used |
-|-----------|-----------|----------|
-| addEvidence() | 4.8s | 27,250 |
-| custodyTransfer() | 5.0s | 26,145 |
-| SHA-256 (100MB) | 349ms | - |
-| AES-256 (100MB) | 555ms | - |
-| IPFS Upload (100MB) | 799ms | - |
-
----
-
-## Project Structure
-
-```
-integrity-fabric/
-├── app/
-│   ├── backend/
-│   │   ├── connector.py              # Blockchain interaction
-│   │   ├── orchestrator.py           # Evidence workflow
-│   │   ├── hasher.py                 # SHA-256 hashing
-│   │   ├── storage.py                # IPFS operations
-│   │   ├── crypto_utils.py           # Encryption/decryption
-│   │   └── metadata_export.py        # JSON-LD/PDF export
-│   ├── web/
-│   │   ├── __init__.py               # Flask app factory
-│   │   ├── auth.py                   # Authentication
-│   │   ├── routes.py                 # Portal routes
-│   │   ├── admin.py                  # Admin panel
-│   │   ├── models.py                 # Database models
-│   │   ├── utils.py                  # Helper functions
-│   │   ├── static/
-│   │   │   └── css/
-│   │   │       └── style.css         # Institutional theme
-│   │   └── templates/
-│   │       ├── base.html
-│   │       ├── dashboard.html
-│   │       ├── login.html
-│   │       ├── evidence_list.html
-│   │       ├── evidence_detail.html
-│   │       ├── submit_evidence.html
-│   │       ├── analysis_form.html
-│   │       ├── case_report.html
-│   │       ├── admin_panel.html
-│   │       ├── public_verify.html
-│   │       └── ...
-│   └── contracts/
-│       └── ForensicRegistry_abi.json
-├── contracts/
-│   └── ForensicRegistry.sol          # Smart contract
-├── geth-data/                        # Blockchain data
-├── ipfs-data/                        # IPFS data
-├── personal-keystores/               # User keystores
-├── evidence/                         # Uploaded evidence
-├── retrieved/                        # Downloaded files
-├── cli.py                            # CLI entry point
-├── deploy.py                         # Contract deployment
-├── run_portal.py                     # Web portal entry
-├── create_portal_user.py             # User creation
-├── benchmark_suite.py                # Performance testing
-├── setup_network.sh                  # Network initialization
-├── docker-compose.yml                # Docker configuration
-├── requirements.txt                  # Python dependencies
-└── .env                              # Environment variables
-```
-
----
-
-## Environment Variables
-
-```env
-# Blockchain
-CONTRACT_ADDRESS=0x...
-CHIEF_ADDRESS=0x...
-CHAIN_ID=1337
-
-# Node RPC URLs
-POLICE_PORTAL_RPC=http://127.0.0.1:8545
-FORENSIC_PORTAL_RPC=http://127.0.0.1:8546
-COURT_PORTAL_RPC=http://127.0.0.1:8547
-
-# IPFS
-POLICE_PORTAL_IPFS_HOST=127.0.0.1
-POLICE_PORTAL_IPFS_PORT=5001
-FORENSIC_PORTAL_IPFS_PORT=5002
-COURT_PORTAL_IPFS_PORT=5003
-
-# Encryption
-EVIDENCE_ENCRYPTION_KEY=...
-
-# Flask
-FLASK_SECRET_KEY=...
-PORTAL_PORT=5050
-```
-
----
-
-## Security Features
-
-- **Immutable Records**: All actions permanently on blockchain
-- **Cryptographic Integrity**: SHA-256 hashes verify evidence
-- **Encryption at Rest**: AES-256-GCM for stored files
-- **Access Control**: Role-based with custody verification
-- **Audit Trail**: Complete history of all actions
-- **Per-User Signing**: Each action signed with user's key
-- **Department Isolation**: Admins can only manage own department
-- **Emergency Procedures**: Custody transfer on suspension
-- **Blacklist**: Resigned Chiefs cannot be re-registered
-
----
-
-## Testing
-
-### Verification Checklist
-
-- [x] Chief bootstrap via terminal
-- [x] Department Admin creation
-- [x] Chief Justice appointment
-- [x] Registrar account setup
-- [x] Detective and Analyst accounts
-- [x] Evidence submission and verification
-- [x] Custody transfer (initiate/accept/reject)
-- [x] Forensic analysis reports
-- [x] Judicial workflow (docketing → ruling)
-- [x] Dispute flagging
-- [x] Suspend/reinstate with custody transfer
-- [x] Chief resignation and guardian quorum
-- [x] Password reset flow
-- [x] Metadata export (JSON-LD/PDF)
-- [x] Public verification page
-
----
-
-## Performance Metrics
-
-| Metric | Value |
-|--------|-------|
-| Block Time | 5 seconds |
-| Evidence Submission | ~5 seconds |
-| Custody Transfer | ~5 seconds |
-| SHA-256 Throughput | 287 MB/s |
-| AES-256 Throughput | 180 MB/s |
-| IPFS Upload | 125 MB/s |
-| Gas per Transaction | ~27,000 |
-
----
-
-## Team
-
-| Name | Role | Responsibilities |
-|------|------|------------------|
-| Salman | Team Lead | Docker, backend, IPFS, orchestration |
-| Sahal | Blockchain Lead | Smart contract, web3.py, presentations |
-| Aryan | Documentation Lead | Thesis, research, PDF reports |
-
-**Supervisors:** Engr. Saqib Hussain, Dr. Adnan Ashraf
-**Institution:** Mehran University of Engineering & Technology
-
----
-
-## Project Timeline
-
-### Semester 7 (Dec 2025 – May 2026) ✅
-- Smart contract development
-- Python backend modules
-- CLI tool
-- Docker environment
-- Basic evidence workflow
-
-### Semester 8 (Jul – Dec 2026) ✅
-- Flask web portal
-- Role-based access control
-- Two-step custody transfer
-- Forensic analysis reports
-- Judicial workflow
-- Emergency custody transfer
-- Chief succession mechanisms
-- Metadata export (JSON-LD/PDF)
-- Password reset system
-- UI/UX overhaul
-- Comprehensive testing
-- Performance benchmarking
-
----
-
-## License
-
-MIT License — see LICENSE file.
-
----
-
-## Acknowledgments
-
-- Supervisors: Engr. Saqib Hussain, Dr. Adnan Arain
-- Institution: Mehran University of Engineering & Technology
-- Inspired by blockchain forensics research
-
----
-
-<p align="center">
-  <strong>Integrity Fabric v2.0 — Complete</strong><br>
-  <em>Maintaining the Chain of Custody in the Digital Age</em>
-</p>
+**Supervision:**
+* **Supervisor:** Engr. Saqib Hussain
+* **Co-Supervisor:** Dr. Adnan Ashraf Arain
