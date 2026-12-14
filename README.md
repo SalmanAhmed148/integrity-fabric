@@ -192,10 +192,6 @@ Because on-chain state writes store fixed-length strings (case IDs, 64-char SHA-
 
 Developed in the **Department of Cyber Security (Telecommunication Engineering)**, **Mehran University of Engineering & Technology (MUET), Jamshoro** (2026):
 
-* **Salman Ahmed** (`22BSCYS005`) — Group Leader
-* **Sahal Shaikh** (`22BSCYS009`)
-* **Aryan Khatri** (`22BSCYS012`)
-
-**Supervision:**
-* **Supervisor:** Engr. Saqib Hussain
-* **Co-Supervisor:** Dr. Adnan Ashraf Arain
+* **Salman Ahmed** 
+* **Sahal Shaikh** 
+* **Aryan Khatri** 
